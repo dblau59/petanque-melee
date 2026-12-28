@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#1f6f54" />
   <title>Mêlée Pétanque — Concours 3 &amp; 4 parties</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root {
       --bg: #f4f5f2;
@@ -177,7 +178,7 @@
     const defaultState = () => ({
       playerCount: 12,
       roundsCount: 3,
-      mode: "melee", // "melee" | "1v1"
+      mode: "melee",
       players: [],
       rounds: [],
       conflicts: { teammates: 0, opponents: 0 }
@@ -225,17 +226,9 @@
       return list;
     }
 
-    /**
-     * Décompose un effectif en matchs avec priorité absolue :
-     * 1. Matchs 2v2 (4 joueurs)
-     * 2. Matchs 2v3 (5 joueurs) si besoin
-     * 3. Exempts uniquement si le reste est < 4 (ex. 2 ou 3 joueurs, ou 1 isolé)
-     */
     function buildMatchSizes(n) {
       if (n < 4) return { sizes: [], byeCount: n };
 
-      // Cherche le nombre minimal de matchs 2v3 (taille 5) pour couvrir n avec des 4 et 5
-      // En testant d'abord sans exempt (byeCount = 0), puis avec 1, 2, 3 exempts si impossible
       for (let byeCount = 0; byeCount <= 3; byeCount++) {
         const active = n - byeCount;
         if (active < 4) continue;
@@ -246,7 +239,6 @@
           const rem = active - fives * 5;
           if (rem % 4 === 0) {
             const fours = rem / 4;
-            // On préfère le maximum de 2v2 (fours), puis le minimum de 2v3 (fives)
             const penalty = fives * 100 + byeCount * 10000;
             if (!best || penalty < best.penalty) {
               best = { penalty, fours, fives, byeCount };
@@ -261,7 +253,6 @@
         }
       }
 
-      // Secours pour des cas très particuliers (ex. 6 ou 7 joueurs -> 1 match 2v2 + reste exempt)
       const fours = Math.floor(n / 4);
       const sizes = Array.from({ length: fours }, () => [2, 2]);
       return { sizes, byeCount: n - fours * 4 };
@@ -415,4 +406,124 @@
       saveState();
     }
 
-    function nameOf(id)
+    function nameOf(id) {
+      return state.players[id]?.name || `Joueur ${id + 1}`;
+    }
+
+    function render() {
+      document.getElementById("playerCount").value = state.playerCount;
+      document.getElementById("roundsSelect").value = String(state.roundsCount);
+      document.getElementById("modeSelect").value = state.mode;
+
+      document.getElementById("summary").innerHTML = `
+        <span class="badge">${state.roundsCount} parties</span>
+        <span class="badge">${state.mode === "1v1" ? "1 contre 1" : "Mêlée (2v2 / 2v3)"}</span>
+        <span class="badge">Doublons coéquipiers : ${state.conflicts.teammates}</span>
+        <span class="badge">Doublons adversaires : ${state.conflicts.opponents}</span>
+      `;
+
+      const container = document.getElementById("roundsContainer");
+      if (!state.rounds.length) {
+        container.textContent = "Aucun tirage généré.";
+      } else {
+        container.innerHTML = state.rounds.map((r, rIdx) => `
+          <div style="margin-bottom:18px;">
+            <h3>Partie ${r.number} ${r.byes.length ? `<span class="muted">— Exempt(s) : ${r.byes.map(nameOf).join(", ")}</span>` : ""}</h3>
+            ${r.matches.map(m => `
+              <div class="match">
+                <div class="muted">Terrain ${m.terrain} (${m.teamA.length}v${m.teamB.length}) ${m.recorded ? "(validé)" : ""}</div>
+                <div class="teams">
+                  <div><strong>Équipe A :</strong> ${m.teamA.map(nameOf).join(", ")}</div>
+                  <div class="score-box">
+                    <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
+                    <span>-</span>
+                    <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
+                    <button onclick="validateMatch(${rIdx}, '${m.id}')">OK</button>
+                  </div>
+                  <div><strong>Équipe B :</strong> ${m.teamB.map(nameOf).join(", ")}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `).join("");
+      }
+
+      const ranked = state.players.slice().sort((a, b) =>
+        (b.wins - a.wins) ||
+        ((b.ptsFor - b.ptsAgainst) - (a.ptsFor - a.ptsAgainst)) ||
+        (b.ptsFor - a.ptsFor)
+      );
+
+      document.getElementById("rankingBody").innerHTML = ranked.map((p, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${p.name}</td>
+          <td>${p.played}</td>
+          <td>${p.wins}</td>
+          <td>${p.ptsFor}</td>
+          <td>${p.ptsAgainst}</td>
+          <td>${p.ptsFor - p.ptsAgainst}</td>
+          <td>${p.byes}</td>
+        </tr>
+      `).join("");
+
+      const namesGrid = document.getElementById("namesGrid");
+      namesGrid.innerHTML = state.players.map(p => `
+        <input type="text" value="${p.name.replace(/"/g, "&quot;")}" onchange="renamePlayer(${p.id}, this.value)" />
+      `).join("");
+    }
+
+    function renamePlayer(id, value) {
+      if (!state.players[id]) return;
+      state.players[id].name = value.trim() || `Joueur ${id + 1}`;
+      saveState();
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach(b => {
+          b.classList.remove("active");
+          b.classList.add("secondary");
+        });
+        btn.classList.add("active");
+        btn.classList.remove("secondary");
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
+      };
+    });
+
+    document.getElementById("generateBtn").onclick = () => generateTournament(220);
+    document.getElementById("optimizeBtn").onclick = () => generateTournament(700);
+    document.getElementById("applyOptionsBtn").onclick = () => {
+      state.roundsCount = Number(document.getElementById("roundsSelect").value);
+      state.mode = document.getElementById("modeSelect").value;
+      generateTournament(300);
+    };
+    document.getElementById("exportBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "melee-petanque-concours.json";
+      a.click();
+    };
+    document.getElementById("resetBtn").onclick = () => {
+      if (confirm("Réinitialiser le concours ?")) {
+        state = defaultState();
+        saveState();
+      }
+    };
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    if (!state.players.length) {
+      generateTournament(150);
+    } else {
+      render();
+    }
+  </script>
+</body>
+</html>
