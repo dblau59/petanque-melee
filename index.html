@@ -128,15 +128,15 @@
 
           <label for="modeSelect">Format :</label>
           <select id="modeSelect">
-            <option value="melee">Mêlée (2v2 / 3v3 / 2v3 auto)</option>
+            <option value="melee">Mêlée (2v2 en priorité, puis 2v3)</option>
             <option value="1v1">1 contre 1 (tête-à-tête)</option>
           </select>
 
           <button id="applyOptionsBtn">Appliquer &amp; Re-tirer</button>
         </div>
         <p class="muted">
-          En mode mêlée, les équipes sont composées automatiquement en 2v2, 3v3 ou 2v3 si l’effectif ne tombe pas juste.
-          En mode 1 contre 1, chaque tour oppose des joueurs en tête-à-tête.
+          En mode mêlée, le tirage privilégie les doublettes (2v2), complète avec des 2v3 si besoin,
+          et ne place des exempts qu’en dernier recours quand l’effectif est trop petit pour former un match.
         </p>
       </div>
 
@@ -172,14 +172,14 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "melee_petanque_full_v1";
+    const STORAGE_KEY = "melee_petanque_full_v2";
 
     const defaultState = () => ({
       playerCount: 12,
       roundsCount: 3,
       mode: "melee", // "melee" | "1v1"
-      players: [], // { id, name, played, wins, ptsFor, ptsAgainst, byes }
-      rounds: [],  // [ { number, byes, matches: [{ id, terrain, teamA, teamB, scoreA, scoreB, recorded }] } ]
+      players: [],
+      rounds: [],
       conflicts: { teammates: 0, opponents: 0 }
     });
 
@@ -225,56 +225,82 @@
       return list;
     }
 
-    function planTeamsForRound(ids, mode, byeCounts) {
-      const ordered = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]);
-      const n = ordered.length;
+    /**
+     * Décompose un effectif en matchs avec priorité absolue :
+     * 1. Matchs 2v2 (4 joueurs)
+     * 2. Matchs 2v3 (5 joueurs) si besoin
+     * 3. Exempts uniquement si le reste est < 4 (ex. 2 ou 3 joueurs, ou 1 isolé)
+     */
+    function buildMatchSizes(n) {
+      if (n < 4) return { sizes: [], byeCount: n };
 
-      if (mode === "1v1") {
-        const byes = n % 2 === 1 ? [ordered[0]] : [];
-        const active = shuffle(n % 2 === 1 ? ordered.slice(1) : ordered);
-        const teams = [];
-        for (let i = 0; i < active.length; i++) teams.push([active[i]]);
-        return { teams, byes };
-      }
+      // Cherche le nombre minimal de matchs 2v3 (taille 5) pour couvrir n avec des 4 et 5
+      // En testant d'abord sans exempt (byeCount = 0), puis avec 1, 2, 3 exempts si impossible
+      for (let byeCount = 0; byeCount <= 3; byeCount++) {
+        const active = n - byeCount;
+        if (active < 4) continue;
 
-      // Mode mêlée : 2v2, 3v3, ou 2v3 (mixte)
-      let byes = [];
-      let active = shuffle(ordered);
-      if (n < 4) {
-        return { teams: [], byes: active };
-      }
-      const rem = n % 5;
-      if (n >= 6 && (rem === 1 || rem === 2)) {
-        // On peut garder tout le monde si on fait des 2v2/3v3, sinon exempt minimal
-      }
-      // Décomposition simple en matchs (2v2, 3v3, 2v3)
-      const groups = [];
-      let i = 0;
-      const remaining = active.slice();
-      while (remaining.length >= 4) {
-        if (remaining.length === 5) {
-          groups.push({ a: remaining.splice(0, 2), b: remaining.splice(0, 3) });
-        } else if (remaining.length === 7) {
-          groups.push({ a: remaining.splice(0, 3), b: remaining.splice(0, 4) });
-        } else if (remaining.length >= 6 && state.playerCount % 3 === 0) {
-          groups.push({ a: remaining.splice(0, 3), b: remaining.splice(0, 3) });
-        } else {
-          groups.push({ a: remaining.splice(0, 2), b: remaining.splice(0, 2) });
+        let best = null;
+        const maxFives = Math.floor(active / 5);
+        for (let fives = 0; fives <= maxFives; fives++) {
+          const rem = active - fives * 5;
+          if (rem % 4 === 0) {
+            const fours = rem / 4;
+            // On préfère le maximum de 2v2 (fours), puis le minimum de 2v3 (fives)
+            const penalty = fives * 100 + byeCount * 10000;
+            if (!best || penalty < best.penalty) {
+              best = { penalty, fours, fives, byeCount };
+            }
+          }
+        }
+        if (best) {
+          const sizes = [];
+          for (let i = 0; i < best.fours; i++) sizes.push([2, 2]);
+          for (let i = 0; i < best.fives; i++) sizes.push([2, 3]);
+          return { sizes: shuffle(sizes), byeCount: best.byeCount };
         }
       }
-      byes = remaining;
-      const teams = [];
-      for (const g of groups) {
-        if (g.b.length === 4) {
-          teams.push(g.a, g.b.slice(0, 2), g.b.slice(2, 4));
-        } else {
-          teams.push(g.a, g.b);
-        }
-      }
-      return { teams, byes };
+
+      // Secours pour des cas très particuliers (ex. 6 ou 7 joueurs -> 1 match 2v2 + reste exempt)
+      const fours = Math.floor(n / 4);
+      const sizes = Array.from({ length: fours }, () => [2, 2]);
+      return { sizes, byeCount: n - fours * 4 };
     }
 
-    function generateTournament(attempts = 180) {
+    function planRound(ids, mode, byeCounts) {
+      const n = ids.length;
+
+      if (mode === "1v1") {
+        const ordered = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]);
+        const byes = n % 2 === 1 ? [ordered[0]] : [];
+        const active = shuffle(n % 2 === 1 ? ordered.slice(1) : ordered);
+        const matches = [];
+        for (let i = 0; i + 1 < active.length; i += 2) {
+          matches.push({ teamA: [active[i]], teamB: [active[i + 1]] });
+        }
+        return { matches, byes };
+      }
+
+      const { sizes, byeCount } = buildMatchSizes(n);
+      const orderedByBye = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]);
+      const byes = orderedByBye.slice(0, byeCount);
+      const byeSet = new Set(byes);
+      const pool = shuffle(ids.filter(id => !byeSet.has(id)));
+
+      const matches = [];
+      let cursor = 0;
+      for (const [sizeA, sizeB] of sizes) {
+        const teamA = pool.slice(cursor, cursor + sizeA);
+        cursor += sizeA;
+        const teamB = pool.slice(cursor, cursor + sizeB);
+        cursor += sizeB;
+        matches.push({ teamA, teamB });
+      }
+
+      return { matches, byes };
+    }
+
+    function generateTournament(attempts = 220) {
       const count = Math.max(2, Math.min(200, parseInt(document.getElementById("playerCount").value, 10) || 12));
       state.playerCount = count;
       state.players = buildPlayers(count, state.players);
@@ -291,13 +317,11 @@
 
         for (let r = 0; r < state.roundsCount; r++) {
           const ids = state.players.map(p => p.id);
-          const { teams, byes } = planTeamsForRound(ids, state.mode, byeCounts);
+          const { matches: rawMatches, byes } = planRound(ids, state.mode, byeCounts);
           byes.forEach(id => { byeCounts[id] += 1; });
 
-          const matches = [];
-          for (let t = 0; t + 1 < teams.length; t += 2) {
-            const teamA = teams[t];
-            const teamB = teams[t + 1];
+          const matches = rawMatches.map((rm, idx) => {
+            const { teamA, teamB } = rm;
 
             for (let i = 0; i < teamA.length; i++) {
               for (let j = i + 1; j < teamA.length; j++) {
@@ -321,16 +345,16 @@
               }
             }
 
-            matches.push({
-              id: `r${r + 1}_m${matches.length + 1}`,
-              terrain: matches.length + 1,
+            return {
+              id: `r${r + 1}_m${idx + 1}`,
+              terrain: idx + 1,
               teamA,
               teamB,
               scoreA: "",
               scoreB: "",
               recorded: false
-            });
-          }
+            };
+          });
 
           rounds.push({ number: r + 1, byes, matches });
         }
@@ -391,124 +415,4 @@
       saveState();
     }
 
-    function nameOf(id) {
-      return state.players[id]?.name || `Joueur ${id + 1}`;
-    }
-
-    function render() {
-      document.getElementById("playerCount").value = state.playerCount;
-      document.getElementById("roundsSelect").value = String(state.roundsCount);
-      document.getElementById("modeSelect").value = state.mode;
-
-      document.getElementById("summary").innerHTML = `
-        <span class="badge">${state.roundsCount} parties</span>
-        <span class="badge">${state.mode === "1v1" ? "1 contre 1" : "Mêlée"}</span>
-        <span class="badge">Doublons coéquipiers : ${state.conflicts.teammates}</span>
-        <span class="badge">Doublons adversaires : ${state.conflicts.opponents}</span>
-      `;
-
-      const container = document.getElementById("roundsContainer");
-      if (!state.rounds.length) {
-        container.textContent = "Aucun tirage généré.";
-      } else {
-        container.innerHTML = state.rounds.map((r, rIdx) => `
-          <div style="margin-bottom:18px;">
-            <h3>Partie ${r.number} ${r.byes.length ? `<span class="muted">— Exempt(s) : ${r.byes.map(nameOf).join(", ")}</span>` : ""}</h3>
-            ${r.matches.map(m => `
-              <div class="match">
-                <div class="muted">Terrain ${m.terrain} ${m.recorded ? "(validé)" : ""}</div>
-                <div class="teams">
-                  <div><strong>Équipe A :</strong> ${m.teamA.map(nameOf).join(", ")}</div>
-                  <div class="score-box">
-                    <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
-                    <span>-</span>
-                    <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
-                    <button onclick="validateMatch(${rIdx}, '${m.id}')">OK</button>
-                  </div>
-                  <div><strong>Équipe B :</strong> ${m.teamB.map(nameOf).join(", ")}</div>
-                </div>
-              </div>
-            `).join("")}
-          </div>
-        `).join("");
-      }
-
-      const ranked = state.players.slice().sort((a, b) =>
-        (b.wins - a.wins) ||
-        ((b.ptsFor - b.ptsAgainst) - (a.ptsFor - a.ptsAgainst)) ||
-        (b.ptsFor - a.ptsFor)
-      );
-
-      document.getElementById("rankingBody").innerHTML = ranked.map((p, i) => `
-        <tr>
-          <td>${i + 1}</td>
-          <td>${p.name}</td>
-          <td>${p.played}</td>
-          <td>${p.wins}</td>
-          <td>${p.ptsFor}</td>
-          <td>${p.ptsAgainst}</td>
-          <td>${p.ptsFor - p.ptsAgainst}</td>
-          <td>${p.byes}</td>
-        </tr>
-      `).join("");
-
-      const namesGrid = document.getElementById("namesGrid");
-      namesGrid.innerHTML = state.players.map(p => `
-        <input type="text" value="${p.name.replace(/"/g, "&quot;")}" onchange="renamePlayer(${p.id}, this.value)" />
-      `).join("");
-    }
-
-    function renamePlayer(id, value) {
-      if (!state.players[id]) return;
-      state.players[id].name = value.trim() || `Joueur ${id + 1}`;
-      saveState();
-    }
-
-    document.querySelectorAll(".tab").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tab").forEach(b => {
-          b.classList.remove("active");
-          b.classList.add("secondary");
-        });
-        btn.classList.add("active");
-        btn.classList.remove("secondary");
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
-      };
-    });
-
-    document.getElementById("generateBtn").onclick = () => generateTournament(180);
-    document.getElementById("optimizeBtn").onclick = () => generateTournament(600);
-    document.getElementById("applyOptionsBtn").onclick = () => {
-      state.roundsCount = Number(document.getElementById("roundsSelect").value);
-      state.mode = document.getElementById("modeSelect").value;
-      generateTournament(250);
-    };
-    document.getElementById("exportBtn").onclick = () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "melee-petanque-concours.json";
-      a.click();
-    };
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("Réinitialiser le concours ?")) {
-        state = defaultState();
-        saveState();
-      }
-    };
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
-
-    if (!state.players.length) {
-      generateTournament(120);
-    } else {
-      render();
-    }
-  </script>
-</body>
-</html>
+    function nameOf(id)
