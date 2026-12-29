@@ -1075,6 +1075,11 @@ document.getElementById("contestsList").addEventListener("click", (e) => {
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
 }
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !isAdminUnlocked) {
+    loadPublicJson(false);
+  }
+});
 
 render();
 loadPublicJson(false);
