@@ -1,0 +1,342 @@
+{
+  "updatedAt": "2026-12-29T10:38:01.594Z",
+  "state": {
+    "activeTab": "challenge",
+    "updatedAt": "2026-12-29T10:38:01.594Z",
+    "clubMembers": [
+      {
+        "id": "m_my8kbot2_cdnp",
+        "name": "Dylan"
+      },
+      {
+        "id": "m_my8kbq3e_0p48",
+        "name": "Olivier"
+      },
+      {
+        "id": "m_my8kbwai_xvqq",
+        "name": "Franck"
+      },
+      {
+        "id": "m_my8kc1ay_6uqg",
+        "name": "Jérôme"
+      },
+      {
+        "id": "m_my8kc2ze_xpo3",
+        "name": "Aurélie"
+      },
+      {
+        "id": "m_my8kc4ky_reru",
+        "name": "Tophe C"
+      },
+      {
+        "id": "m_my8kc6bn_knbp",
+        "name": "Tophe D"
+      },
+      {
+        "id": "m_my8kc7n7_k1ia",
+        "name": "Karina"
+      },
+      {
+        "id": "m_my8kca1m_hemt",
+        "name": "Nicolas A"
+      },
+      {
+        "id": "m_my8kcb56_irz2",
+        "name": "José"
+      },
+      {
+        "id": "m_my8kccwb_20b1",
+        "name": "Bimbo"
+      },
+      {
+        "id": "m_my8kcf36_rgfk",
+        "name": "Patrick"
+      },
+      {
+        "id": "m_my8kciuq_7fje",
+        "name": "Didier"
+      },
+      {
+        "id": "m_my8kck1m_czjf",
+        "name": "Laurent"
+      },
+      {
+        "id": "m_my8kcws2_4631",
+        "name": "JC"
+      },
+      {
+        "id": "m_my8kd1cr_0utb",
+        "name": "Jean Paul"
+      },
+      {
+        "id": "m_my8kd91f_9l9k",
+        "name": "Guillaume"
+      },
+      {
+        "id": "m_my8kdcax_6fo6",
+        "name": "Sam"
+      },
+      {
+        "id": "m_my8kdjhe_nhen",
+        "name": "Magalie"
+      },
+      {
+        "id": "m_my8kdk9u_juwn",
+        "name": "Manu"
+      },
+      {
+        "id": "m_my8kf9w2_2w5d",
+        "name": "David"
+      }
+    ],
+    "challengeAdjustments": {},
+    "challengeEvents": [
+      {
+        "id": "ch_my8ko1yb_145c",
+        "date": "2027-04-25",
+        "title": "9",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8knv02_h0e6",
+        "date": "2027-04-18",
+        "title": "8",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8knjwa_x1q1",
+        "date": "2027-04-11",
+        "title": "7",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8kncei_ywx7",
+        "date": "2027-04-04",
+        "title": "6",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8kn6ay_xj6c",
+        "date": "2027-03-28",
+        "title": "5",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8kmzma_nmwj",
+        "date": "2027-03-21",
+        "title": "4",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8kmgu2_hvzz",
+        "date": "2027-03-07",
+        "title": "3",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8kmba9_eclo",
+        "date": "2027-02-21",
+        "title": "2",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      },
+      {
+        "id": "ch_my8km5wa_8kg9",
+        "date": "2027-02-14",
+        "title": "1",
+        "mode": "melee",
+        "roundsCount": 3,
+        "participantIds": [],
+        "rounds": [],
+        "conflicts": {
+          "teammates": 0,
+          "opponents": 0
+        },
+        "importedToFinal": false,
+        "importedStandings": []
+      }
+    ],
+    "activeChallengeId": "ch_my8km5wa_8kg9",
+    "championshipDates": [
+      {
+        "id": "cp_my8kf0pe_mvx0",
+        "date": "2027-04-03",
+        "label": "Triplette mixte",
+        "teams": [
+          {
+            "id": "tm_my8kglg9_cwbn",
+            "name": "1",
+            "memberIds": [
+              "m_my8kbot2_cdnp",
+              "m_my8kbq3e_0p48",
+              "m_my8kc2ze_xpo3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cp_my8keupn_27me",
+        "date": "2027-04-10",
+        "label": "Doublette F & TàT H",
+        "teams": [
+          {
+            "id": "tm_my8kgcx6_ng1n",
+            "name": "1",
+            "memberIds": [
+              "m_my8kbot2_cdnp"
+            ]
+          },
+          {
+            "id": "tm_my8kge3e_9uyf",
+            "name": "2",
+            "memberIds": [
+              "m_my8kbq3e_0p48"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cp_my8kelru_7lsf",
+        "date": "2027-04-17",
+        "label": "Doublette mixte",
+        "teams": [
+          {
+            "id": "tm_my8kfzf6_dyb1",
+            "name": "1",
+            "memberIds": [
+              "m_my8kbot2_cdnp",
+              "m_my8kc7n7_k1ia"
+            ]
+          },
+          {
+            "id": "tm_my8kg4l6_bpo2",
+            "name": "2",
+            "memberIds": [
+              "m_my8kbq3e_0p48",
+              "m_my8kc2ze_xpo3"
+            ]
+          },
+          {
+            "id": "tm_my8kg9xe_xp6r",
+            "name": "3",
+            "memberIds": [
+              "m_my8kc1ay_6uqg",
+              "m_my8kdjhe_nhen"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cp_my8kedoa_cj0z",
+        "date": "2027-05-22",
+        "label": "TàT F & Doublette H",
+        "teams": [
+          {
+            "id": "tm_my8kfsd5_hck3",
+            "name": "1",
+            "memberIds": [
+              "m_my8kbot2_cdnp",
+              "m_my8kbq3e_0p48"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cp_my8ke46y_hj6w",
+        "date": "2027-05-29",
+        "label": "Triplette F&H",
+        "teams": [
+          {
+            "id": "tm_my8kfjmp_yikj",
+            "name": "1",
+            "memberIds": [
+              "m_my8kbot2_cdnp",
+              "m_my8kbq3e_0p48",
+              "m_my8kf9w2_2w5d"
+            ]
+          }
+        ]
+      }
+    ],
+    "activeChampionshipId": "cp_my8kelru_7lsf",
+    "contests": [
+      {
+        "id": "ct_my8kltu2_qugu",
+        "date": "2027-11-21",
+        "title": "Beaujolais nouveau",
+        "format": "melee"
+      }
+    ]
+  }
+}
