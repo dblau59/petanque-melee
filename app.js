@@ -277,18 +277,62 @@ function shuffle(arr) {
 function pairKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
 
 function pairThreesAgainstEachOther(sizes) {
-  const out = sizes.map(s => s.slice());
-  const threeIndices = [];
-  for (let i = 0; i < out.length; i++) {
-    if (out[i][0] === 3 || out[i][1] === 3) threeIndices.push(i);
+  const threes = [];
+  const fives = [];
+  const fours = [];
+
+  for (const raw of sizes) {
+    const pair = raw.slice();
+    const count3 = (pair[0] === 3 ? 1 : 0) + (pair[1] === 3 ? 1 : 0);
+    if (count3 === 2) threes.push([3, 3]);
+    else if (count3 === 1) fives.push(pair);
+    else fours.push([2, 2]);
   }
-  for (let k = 0; k + 1 < threeIndices.length; k += 2) {
-    const i = threeIndices[k], j = threeIndices[k + 1];
-    const total = out[i][0] + out[i][1] + out[j][0] + out[j][1];
-    if (total === 10) { out[i] = [3, 3]; out[j] = [2, 2]; }
-    else if (total === 12) { out[i] = [3, 3]; out[j] = [3, 3]; }
+
+  // Si on a au moins deux 2v3 (1 équipe de 3 chacun), on regroupe les triplettes en [3, 3]
+  while (fives.length >= 2) {
+    fives.shift();
+    fives.shift();
+    threes.push([3, 3]);
+    fours.push([2, 2]);
   }
-  return out;
+
+  return [...threes, ...fives, ...fours];
+}
+
+function buildMeleeSizes(n) {
+  if (n < 4) return { sizes: [], byeCount: 0 };
+  for (let byeCount = 0; byeCount <= 3; byeCount++) {
+    const active = n - byeCount;
+    if (active < 4) continue;
+    let best = null;
+    for (let sixes = 0; sixes <= Math.floor(active / 6); sixes++) {
+      const remAfter6 = active - sixes * 6;
+      for (let fives = 0; fives <= Math.floor(remAfter6 / 5); fives++) {
+        const rem = remAfter6 - fives * 5;
+        if (rem % 4 !== 0) continue;
+        const fours = rem / 4;
+        // Priorité : 0 exempt -> max 2v2 (fours) -> min 2v3 (fives) -> 3v3 (sixes)
+        const penalty =
+          byeCount * 1000000 -
+          fours * 10000 +
+          fives * 500 +
+          sixes * 25;
+        if (!best || penalty < best.penalty) {
+          best = { penalty, sixes, fives, fours, byeCount };
+        }
+      }
+    }
+    if (best) {
+      const sizes = [];
+      for (let i = 0; i < best.sixes; i++) sizes.push([3, 3]);
+      for (let i = 0; i < best.fives; i++) sizes.push([2, 3]);
+      for (let i = 0; i < best.fours; i++) sizes.push([2, 2]);
+      return { sizes: pairThreesAgainstEachOther(shuffle(sizes)), byeCount: best.byeCount };
+    }
+  }
+  return { sizes: Array.from({ length: Math.floor(n / 4) }, () => [2, 2]), byeCount: 0 };
+}
 }
 
 function buildMeleeSizes(n) {
