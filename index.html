@@ -23,8 +23,10 @@
           <p class="brand-sub">Amicale bouliste boulonnaise</p>
         </div>
         <div class="row">
+          <button type="button" class="secondary small" id="toggleViewModeBtn">Mode admin (code)</button>
           <button type="button" class="secondary small" id="exportJsonBtn">Exporter JSON</button>
-          <label class="button secondary small file-btn">
+          <button type="button" class="secondary small admin-only" id="copyPublicJsonBtn">Copier JSON public</button>
+          <label class="button secondary small file-btn admin-only">
             Importer JSON
             <input type="file" id="importJsonInput" accept="application/json" hidden />
           </label>
@@ -39,41 +41,56 @@
       </nav>
 
       <div class="sync-bar">
-        <span id="syncStatus" class="muted">Mode GitHub Pages : stockage local (appareil)</span>
+        <span id="syncStatus" class="muted">Mode GitHub Pages : consultation publique</span>
         <div class="row">
-          <button type="button" class="secondary small" id="toggleBackupDrawerBtn">Sauvegardes (code)</button>
+          <button type="button" class="secondary small" id="reloadPublicJsonBtn">Recharger données publiées</button>
+          <button type="button" class="secondary small admin-only" id="toggleBackupDrawerBtn">Sauvegardes (code)</button>
         </div>
       </div>
 
-      <div id="backupDrawer" class="sub-card section-gap" hidden>
+      <div id="adminAuthBar" class="sub-card section-gap" hidden>
         <div class="row space-between">
-          <h3 class="no-margin">Sauvegardes locales (accès par code)</h3>
+          <h3 class="no-margin">Accès organisateur (édition &amp; publication)</h3>
+          <span id="adminModeStatus" class="auth-status err">Lecture seule</span>
+        </div>
+        <div class="row section-gap">
+          <input id="adminCodeInput" type="password" placeholder="Code administrateur (1234)..." autocomplete="current-password" />
+          <button type="button" class="small" id="unlockAdminBtn">Activer l'édition</button>
+          <button type="button" class="secondary small" id="lockAdminBtn">Passer en lecture seule</button>
+        </div>
+      </div>
+
+      <div id="backupDrawer" class="sub-card section-gap admin-only" hidden>
+        <div class="row space-between">
+          <h3 class="no-margin">Sauvegardes locales &amp; préparation publication</h3>
           <span id="backupAuthStatus" class="muted">Non vérifié</span>
         </div>
         <div class="row section-gap">
-          <input id="adminCodeInput" type="password" placeholder="Code administrateur..." autocomplete="current-password" />
-          <button type="button" class="small" id="unlockBackupsBtn">Déverrouiller / Actualiser</button>
+          <button type="button" class="small" id="unlockBackupsBtn">Actualiser la liste</button>
           <button type="button" class="secondary small" id="createManualBackupBtn">Sauvegarder maintenant</button>
-          <button type="button" class="secondary small" id="lockBackupsBtn">Verrouiller</button>
+          <label class="row muted">
+            <input type="checkbox" id="autoDownloadOnSaveCheckbox" checked />
+            Télécharger <code>club-public.json</code> à chaque sauvegarde manuelle
+          </label>
         </div>
         <div id="backupsList" class="list-stack section-gap"></div>
       </div>
 
       <!-- 1. JOUEURS DU CLUB -->
       <section id="panel-joueurs" class="panel active">
-        <form id="clubAddForm" class="row">
+        <form id="clubAddForm" class="row admin-only">
           <input id="clubNameInput" type="text" placeholder="Prénom / Nom du joueur..." required />
           <button type="submit">Ajouter au club</button>
         </form>
         <p class="muted hint-space">
-          Clique sur un joueur dans <strong>Challenge</strong> ou <strong>Championnat</strong> pour composer les équipes ou inscriptions.
+          Liste des licenciés et membres du club. En mode organisateur, clique sur un joueur dans <strong>Challenge</strong> ou <strong>Championnat</strong> pour composer les équipes.
         </p>
         <div id="clubRosterList" class="roster-grid"></div>
       </section>
 
       <!-- 2. CHALLENGE -->
       <section id="panel-challenge" class="panel">
-        <form id="challengeAddForm" class="row">
+        <form id="challengeAddForm" class="row admin-only">
           <input id="challengeDateInput" type="date" required />
           <input id="challengeTitleInput" type="text" placeholder="Ex. Challenge Mêlée #1" required />
           <button type="submit">Ajouter une date</button>
@@ -91,7 +108,7 @@
                 <h3 id="challengeActiveTitle">Sélectionne une date</h3>
                 <div id="challengeStatusBadges" class="badges-row"></div>
               </div>
-              <div class="row">
+              <div class="row admin-only">
                 <select id="challengeModeSelect" aria-label="Format">
                   <option value="melee">Mêlée</option>
                   <option value="1v1">1v1</option>
@@ -107,12 +124,12 @@
               </div>
             </div>
 
-            <p class="muted hint-space">Cliquer sur un joueur du club pour l’inscrire / le retirer de cette date :</p>
-            <div id="challengePicker" class="picker-chips"></div>
+            <p class="muted hint-space admin-only">Cliquer sur un joueur du club pour l’inscrire / le retirer de cette date :</p>
+            <div id="challengePicker" class="picker-chips admin-only"></div>
 
             <div class="row section-gap space-between">
               <span id="challengeSummary" class="muted"></span>
-              <div class="row">
+              <div class="row admin-only">
                 <button type="button" id="challengeImportBtn">Importer au classement final</button>
                 <button type="button" id="challengeUnimportBtn" class="secondary">Retirer du classement</button>
               </div>
@@ -135,16 +152,16 @@
           </table>
         </div>
 
-        <div class="sub-card section-gap">
+        <div class="sub-card section-gap admin-only">
           <h3>Points importés pour ce concours (modifiables)</h3>
           <div id="challengeImportedEditor" class="muted">Aucun résultat importé pour cette date.</div>
         </div>
 
         <div class="sub-card section-gap">
-          <h3>Classement final du Challenge (modifications manuelles possibles)</h3>
+          <h3>Classement final du Challenge</h3>
           <table>
             <thead>
-              <tr><th>#</th><th>Joueur</th><th>Challenges</th><th>Pts concours</th><th>Ajustement</th><th>Total final</th></tr>
+              <tr><th>#</th><th>Joueur</th><th>Challenges</th><th>Pts concours</th><th class="admin-only">Ajustement</th><th>Total final</th></tr>
             </thead>
             <tbody id="challengeFinalBody"></tbody>
           </table>
@@ -153,7 +170,7 @@
 
       <!-- 3. CHAMPIONNAT (Équipes de 1, 2 ou 3 joueurs) -->
       <section id="panel-championnat" class="panel">
-        <form id="championshipAddForm" class="row">
+        <form id="championshipAddForm" class="row admin-only">
           <input id="championshipDateInput" type="date" required />
           <input id="championshipLabelInput" type="text" placeholder="Ex. Journée 1, Phase finale..." required />
           <button type="submit">Ajouter une date</button>
@@ -167,24 +184,31 @@
 
           <div class="sub-card">
             <h3 id="championshipActiveTitle">Sélectionne une journée</h3>
-            <p class="muted">Sélectionne <strong>1, 2 ou 3 joueurs</strong> du club, nomme l’équipe puis clique sur <strong>Valider l’équipe</strong> :</p>
-            <div id="championshipPicker" class="picker-chips"></div>
+            <div class="admin-only">
+              <p class="muted">Sélectionne <strong>1, 2 ou 3 joueurs</strong> du club, nomme l’équipe puis clique sur <strong>Valider l’équipe</strong> :</p>
+              <div id="championshipPicker" class="picker-chips"></div>
 
-            <div class="row section-gap">
-              <input id="teamNameInput" type="text" placeholder="Nom de l'équipe (optionnel)" />
-              <button type="button" id="validateTeamBtn">Valider l’équipe</button>
-              <button type="button" id="clearDraftTeamBtn" class="secondary">Effacer sélection</button>
-              <span id="draftTeamCount" class="muted">0 / 3 joueur(s)</span>
+              <div class="row section-gap">
+                <input id="teamNameInput" type="text" placeholder="Nom de l'équipe (optionnel)" />
+                <button type="button" id="validateTeamBtn">Valider l’équipe</button>
+                <button type="button" id="clearDraftTeamBtn" class="secondary">Effacer sélection</button>
+                <span id="draftTeamCount" class="muted">0 / 3 joueur(s)</span>
+              </div>
             </div>
 
             <div id="championshipTeamsList" class="list-stack section-gap"></div>
+
+            <div class="sub-card section-gap">
+              <h3>Membres inscrits sur cette journée</h3>
+              <div id="championshipMembersSummary" class="picker-chips"></div>
+            </div>
           </div>
         </div>
       </section>
 
       <!-- 4. CONCOURS -->
       <section id="panel-concours" class="panel">
-        <form id="contestAddForm" class="row">
+        <form id="contestAddForm" class="row admin-only">
           <input id="contestDateInput" type="date" required />
           <input id="contestTitleInput" type="text" placeholder="Ex. Concours du samedi" required />
           <select id="contestFormatSelect" aria-label="Format du concours">
