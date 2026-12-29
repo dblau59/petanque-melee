@@ -38,6 +38,23 @@
         <button class="tab secondary" type="button" data-tab="concours">Concours</button>
       </nav>
 
+      <div class="sync-bar">
+        <span id="syncStatus" class="muted">Synchro : connexion...</span>
+        <div class="row">
+          <button type="button" class="secondary small" id="toggleBackupDrawerBtn">Sauvegardes (code)</button>
+        </div>
+      </div>
+
+      <div id="backupDrawer" class="sub-card section-gap" hidden>
+        <h3>Sauvegardes régulières (accès restreint)</h3>
+        <div class="row">
+          <input id="adminCodeInput" type="password" placeholder="Code administrateur..." autocomplete="current-password" />
+          <button type="button" class="small" id="unlockBackupsBtn">Déverrouiller / Actualiser</button>
+          <button type="button" class="secondary small" id="createManualBackupBtn">Sauvegarder maintenant</button>
+        </div>
+        <div id="backupsList" class="list-stack section-gap"></div>
+      </div>
+
       <!-- 1. JOUEURS DU CLUB -->
       <section id="panel-joueurs" class="panel active">
         <form id="clubAddForm" class="row">
