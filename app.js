@@ -11,6 +11,8 @@ const JSONBIN_URL = JSONBIN_BIN_ID !== "TON_BIN_ID"
   ? `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`
   : "";
 
+const PUBLIC_RELOAD_COOLDOWN_MS = 60000;
+
 const defaultState = () => ({
   activeTab: "challenge",
   updatedAt: null,
@@ -54,7 +56,6 @@ let draftTeamMemberIds = [];
 let isAdminUnlocked = false;
 let lastAutoBackupAt = 0;
 let publishTimer = null;
-const PUBLIC_RELOAD_COOLDOWN_MS = 60000;
 let lastPublicLoadAt = 0;
 
 function uid(prefix) {
@@ -145,7 +146,8 @@ function applyViewerModeUI() {
     toggleBtn.textContent = isAdminUnlocked ? "Mode visiteur" : "Mode admin (code)";
   }
   if (!isAdminUnlocked) {
-    document.getElementById("backupDrawer").hidden = true;
+    const drawer = document.getElementById("backupDrawer");
+    if (drawer) drawer.hidden = true;
   }
 }
 
@@ -303,28 +305,6 @@ async function loadPublicJson(showMessage = false, force = false) {
     const raw = await res.json();
     if (applyIncomingPayload(raw)) {
       lastPublicLoadAt = Date.now();
-      const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
-      setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
-      if (showMessage) alert("Données publiques rechargées.");
-    }
-  } catch {
-    setSyncStatus("Mode GitHub Pages : stockage local (appareil)");
-    if (showMessage) alert("Impossible de charger les données distantes.");
-  }
-}
-    } catch {
-      // Repli vers le JSON GitHub si JSONBin est inaccessible
-    }
-  }
-
-  try {
-    const res = await fetch(`${PUBLIC_DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) {
-      setSyncStatus("Mode GitHub Pages : pas de data/club-public.json (cache local)");
-      return;
-    }
-    const raw = await res.json();
-    if (applyIncomingPayload(raw)) {
       const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
       setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
       if (showMessage) alert("Données publiques rechargées.");
@@ -1189,4 +1169,4 @@ if ("serviceWorker" in navigator) {
 }
 
 render();
-loadPublicJson(false);
+loadPublicJson(false, false);
