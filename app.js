@@ -4,6 +4,13 @@ const PUBLIC_DATA_URL = "./data/club-public.json";
 const LOCAL_ADMIN_CODE = "1234";
 const MAX_BACKUPS = 30;
 
+// Stockage gratuit en ligne (sans repasser par GitHub à chaque score)
+const JSONBIN_BIN_ID = "TON_BIN_ID";
+const JSONBIN_MASTER_KEY = "TA_CLE_API";
+const JSONBIN_URL = JSONBIN_BIN_ID !== "TON_BIN_ID"
+  ? `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`
+  : "";
+
 const defaultState = () => ({
   activeTab: "challenge",
   updatedAt: null,
@@ -46,6 +53,7 @@ let state = loadLocalState();
 let draftTeamMemberIds = [];
 let isAdminUnlocked = false;
 let lastAutoBackupAt = 0;
+let publishTimer = null;
 
 function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -139,11 +147,15 @@ function applyViewerModeUI() {
   }
 }
 
-function buildPublicJsonPayload() {
-  return JSON.stringify({
+function buildPublicPayloadObj() {
+  return {
     updatedAt: state.updatedAt || new Date().toISOString(),
     state
-  }, null, 2);
+  };
+}
+
+function buildPublicJsonPayload() {
+  return JSON.stringify(buildPublicPayloadObj(), null, 2);
 }
 
 function downloadPublicJson() {
@@ -185,6 +197,40 @@ function createBackup(type = "manual") {
   return entry;
 }
 
+function hasRemoteBin() {
+  return Boolean(JSONBIN_URL && JSONBIN_MASTER_KEY && JSONBIN_MASTER_KEY !== "TA_CLE_API");
+}
+
+async function publishRemoteState(force = false) {
+  if (!hasRemoteBin()) return false;
+  if (!isAdminUnlocked && !force) return false;
+  try {
+    setSyncStatus("Publication en direct en cours...");
+    const res = await fetch(JSONBIN_URL, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Master-Key": JSONBIN_MASTER_KEY
+      },
+      body: JSON.stringify(buildPublicPayloadObj())
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    setSyncStatus(`En ligne (JSONBin) : publié à ${new Date().toLocaleTimeString("fr-FR")}`);
+    return true;
+  } catch {
+    setSyncStatus("Hors ligne : enregistré en local (publication à réessayer)");
+    return false;
+  }
+}
+
+function scheduleRemotePublish() {
+  if (!hasRemoteBin() || !isAdminUnlocked) return;
+  clearTimeout(publishTimer);
+  publishTimer = setTimeout(() => {
+    publishRemoteState(false);
+  }, 400);
+}
+
 function saveState(opts = {}) {
   state.updatedAt = new Date().toISOString();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
@@ -198,10 +244,46 @@ function saveState(opts = {}) {
   }
 
   render();
-  setSyncStatus(`Mode GitHub Pages : local à jour (${new Date(state.updatedAt).toLocaleTimeString("fr-FR")}) — pense à publier data/club-public.json`);
+  if (opts.publish !== false && hasRemoteBin() && isAdminUnlocked) {
+    scheduleRemotePublish();
+  } else {
+    setSyncStatus(`Local à jour (${new Date(state.updatedAt).toLocaleTimeString("fr-FR")})`);
+  }
+}
+
+function applyIncomingPayload(raw) {
+  const record = raw && typeof raw === "object" && raw.record ? raw.record : raw;
+  const docState = record && typeof record === "object" && record.state ? record.state : record;
+  if (!docState || typeof docState !== "object") return false;
+  const keepTab = state.activeTab;
+  state = normalizeState(docState);
+  state.activeTab = keepTab;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  render();
+  return true;
 }
 
 async function loadPublicJson(showMessage = false) {
+  if (hasRemoteBin()) {
+    try {
+      const res = await fetch(`${JSONBIN_URL}/latest?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: { "X-Master-Key": JSONBIN_MASTER_KEY }
+      });
+      if (res.ok) {
+        const raw = await res.json();
+        if (applyIncomingPayload(raw)) {
+          const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
+          setSyncStatus(`En ligne (JSONBin) : à jour${stamp}`);
+          if (showMessage) alert("Données en ligne rechargées.");
+          return;
+        }
+      }
+    } catch {
+      // Repli vers le JSON GitHub si JSONBin est inaccessible
+    }
+  }
+
   try {
     const res = await fetch(`${PUBLIC_DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) {
@@ -209,18 +291,14 @@ async function loadPublicJson(showMessage = false) {
       return;
     }
     const raw = await res.json();
-    const docState = raw && typeof raw === "object" && raw.state ? raw.state : raw;
-    const keepTab = state.activeTab;
-    state = normalizeState(docState);
-    state.activeTab = keepTab;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-    render();
-    const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
-    setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
-    if (showMessage) alert("Données publiques rechargées.");
+    if (applyIncomingPayload(raw)) {
+      const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
+      setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
+      if (showMessage) alert("Données publiques rechargées.");
+    }
   } catch {
     setSyncStatus("Mode GitHub Pages : stockage local (appareil)");
-    if (showMessage) alert("Impossible de charger ./data/club-public.json (normal en local sans serveur).");
+    if (showMessage) alert("Impossible de charger les données distantes.");
   }
 }
 
@@ -289,8 +367,6 @@ function pairThreesAgainstEachOther(sizes) {
     else fours.push([2, 2]);
   }
 
-  // Deux matchs 2v3 = deux équipes de 3 + deux équipes de 2
-  // -> les équipes de 3 s'affrontent en [3, 3], les équipes de 2 en [2, 2]
   while (fives.length >= 2) {
     fives.pop();
     fives.pop();
@@ -298,14 +374,12 @@ function pairThreesAgainstEachOther(sizes) {
     fours.push([2, 2]);
   }
 
-  // 2v2 en priorité, puis équipes de 3 regroupées entre elles, puis 2v3 restants
   return [...fours, ...threes, ...fives];
 }
 
 function buildMeleeSizes(n) {
   if (n < 4) return { sizes: [], byeCount: 0 };
 
-  // 1) Priorité absolue : max 2v2 (4), complément en 2v3 (5), 0 exempt
   for (let fours = Math.floor(n / 4); fours >= 0; fours--) {
     const remAfter4 = n - fours * 4;
     if (remAfter4 % 5 === 0) {
@@ -318,7 +392,6 @@ function buildMeleeSizes(n) {
     }
   }
 
-  // 2) Repli uniquement si 4*a + 5*b est impossible (ex. 6, 7, 11) : max 2v2 puis min reste
   let best = null;
   for (let fours = Math.floor(n / 4); fours >= 0; fours--) {
     for (let fives = 0; fives <= Math.floor((n - fours * 4) / 5); fives++) {
@@ -809,13 +882,13 @@ document.getElementById("createManualBackupBtn").onclick = async () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
   const entry = createBackup("manual");
   lastAutoBackupAt = Date.now();
-  const copied = await copyPublicJsonToClipboard();
+  const published = await publishRemoteState(true);
   const autoDl = document.getElementById("autoDownloadOnSaveCheckbox")?.checked;
   if (autoDl) downloadPublicJson();
   setBackupAuthMessage(
-    copied
-      ? `Sauvegardé (${entry.file}) + JSON public copié`
-      : `Sauvegardé (${entry.file}) + club-public.json prêt`,
+    published
+      ? `Sauvegardé (${entry.file}) + publié en ligne`
+      : `Sauvegardé (${entry.file}) en local`,
     "ok"
   );
   render();
@@ -908,7 +981,7 @@ document.getElementById("challengeDatesList").addEventListener("click", (e) => {
     saveState(); return;
   }
   const card = e.target.closest("[data-select-challenge]");
-  if (card) { state.activeChallengeId = card.dataset.selectChallenge; saveState(); }
+  if (card) { state.activeChallengeId = card.dataset.selectChallenge; saveState({ publish: false }); }
 });
 
 document.getElementById("challengeModeSelect").onchange = (e) => { if (!isAdminUnlocked) return; const ev = getActiveChallenge(); if (ev) { ev.mode = e.target.value; saveState(); } };
@@ -1000,7 +1073,7 @@ document.getElementById("championshipDatesList").addEventListener("click", (e) =
     saveState(); return;
   }
   const card = e.target.closest("[data-select-championship]");
-  if (card) { state.activeChampionshipId = card.dataset.selectChampionship; draftTeamMemberIds = []; saveState(); }
+  if (card) { state.activeChampionshipId = card.dataset.selectChampionship; draftTeamMemberIds = []; saveState({ publish: false }); }
 });
 
 document.getElementById("championshipPicker").addEventListener("click", (e) => {
@@ -1072,14 +1145,15 @@ document.getElementById("contestsList").addEventListener("click", (e) => {
   saveState();
 });
 
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
-}
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !isAdminUnlocked) {
     loadPublicJson(false);
   }
 });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+}
 
 render();
 loadPublicJson(false);
