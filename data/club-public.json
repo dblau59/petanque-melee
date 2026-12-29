@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-29T10:38:01.594Z",
+  "updatedAt": "2026-12-29T11:48:41.659Z",
   "state": {
     "activeTab": "challenge",
-    "updatedAt": "2026-12-29T10:38:01.594Z",
+    "updatedAt": "2026-12-29T11:48:41.659Z",
     "clubMembers": [
       {
         "id": "m_my8kbot2_cdnp",
@@ -217,14 +217,122 @@
         "title": "1",
         "mode": "melee",
         "roundsCount": 3,
-        "participantIds": [],
-        "rounds": [],
+        "participantIds": [
+          "m_my8kbq3e_0p48",
+          "m_my8kbwai_xvqq",
+          "m_my8kcf36_rgfk",
+          "m_my8kccwb_20b1",
+          "m_my8kc1ay_6uqg",
+          "m_my8kciuq_7fje"
+        ],
+        "rounds": [
+          {
+            "number": 1,
+            "byes": [],
+            "matches": [
+              {
+                "id": "r1_m1",
+                "terrain": 1,
+                "teamA": [
+                  "m_my8kccwb_20b1",
+                  "m_my8kbq3e_0p48",
+                  "m_my8kciuq_7fje"
+                ],
+                "teamB": [
+                  "m_my8kc1ay_6uqg",
+                  "m_my8kbwai_xvqq",
+                  "m_my8kcf36_rgfk"
+                ],
+                "scoreA": 13,
+                "scoreB": 1,
+                "recorded": true
+              }
+            ]
+          },
+          {
+            "number": 2,
+            "byes": [],
+            "matches": [
+              {
+                "id": "r2_m1",
+                "terrain": 1,
+                "teamA": [
+                  "m_my8kccwb_20b1",
+                  "m_my8kc1ay_6uqg",
+                  "m_my8kcf36_rgfk"
+                ],
+                "teamB": [
+                  "m_my8kciuq_7fje",
+                  "m_my8kbwai_xvqq",
+                  "m_my8kbq3e_0p48"
+                ],
+                "scoreA": 13,
+                "scoreB": 1,
+                "recorded": true
+              }
+            ]
+          },
+          {
+            "number": 3,
+            "byes": [],
+            "matches": [
+              {
+                "id": "r3_m1",
+                "terrain": 1,
+                "teamA": [
+                  "m_my8kccwb_20b1",
+                  "m_my8kbwai_xvqq",
+                  "m_my8kcf36_rgfk"
+                ],
+                "teamB": [
+                  "m_my8kc1ay_6uqg",
+                  "m_my8kbq3e_0p48",
+                  "m_my8kciuq_7fje"
+                ],
+                "scoreA": 13,
+                "scoreB": 1,
+                "recorded": true
+              }
+            ]
+          }
+        ],
         "conflicts": {
-          "teammates": 0,
-          "opponents": 0
+          "teammates": 6,
+          "opponents": 15
         },
-        "importedToFinal": false,
-        "importedStandings": []
+        "importedToFinal": true,
+        "importedStandings": [
+          {
+            "memberId": "m_my8kccwb_20b1",
+            "rank": 1,
+            "points": 6
+          },
+          {
+            "memberId": "m_my8kcf36_rgfk",
+            "rank": 2,
+            "points": 5
+          },
+          {
+            "memberId": "m_my8kbq3e_0p48",
+            "rank": 3,
+            "points": 4
+          },
+          {
+            "memberId": "m_my8kbwai_xvqq",
+            "rank": 4,
+            "points": 3
+          },
+          {
+            "memberId": "m_my8kc1ay_6uqg",
+            "rank": 5,
+            "points": 2
+          },
+          {
+            "memberId": "m_my8kciuq_7fje",
+            "rank": 6,
+            "points": 1
+          }
+        ]
       }
     ],
     "activeChallengeId": "ch_my8km5wa_8kg9",
