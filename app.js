@@ -1,0 +1,804 @@
+const STORAGE_KEY = "melee_petanque_v5_club";
+const SHARED_DATA_URL = "./club-data.json";
+
+const defaultState = () => ({
+  activeTab: "joueurs",
+  clubMembers: [
+    { id: "m_1", name: "Jean" },
+    { id: "m_2", name: "Marc" },
+    { id: "m_3", name: "Luc" },
+    { id: "m_4", name: "Paul" },
+    { id: "m_5", name: "Sophie" },
+    { id: "m_6", name: "Claire" },
+    { id: "m_7", name: "Antoine" },
+    { id: "m_8", name: "Michel" }
+  ],
+  challengeAdjustments: {},
+  challengeEvents: [
+    {
+      id: "ch_1",
+      date: "2026-04-18",
+      title: "Challenge Mêlée #1",
+      mode: "melee",
+      roundsCount: 3,
+      participantIds: [],
+      rounds: [],
+      conflicts: { teammates: 0, opponents: 0 },
+      importedToFinal: false,
+      importedStandings: []
+    }
+  ],
+  activeChallengeId: "ch_1",
+  championshipDates: [
+    {
+      id: "cp_1",
+      date: "2026-04-12",
+      label: "Journée 1",
+      teams: []
+    }
+  ],
+  activeChampionshipId: "cp_1",
+  contests: [
+    { id: "ct_1", date: "2026-04-25", title: "Concours du samedi", format: "melee" }
+  ]
+});
+
+let state = loadLocalState();
+let draftTeamMemberIds = [];
+
+function uid(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function normalizeState(rawObj) {
+  const d = defaultState();
+  const p = rawObj && typeof rawObj === "object" ? rawObj : {};
+  const championshipDates = Array.isArray(p.championshipDates)
+    ? p.championshipDates.map(cp => ({
+        id: cp.id || uid("cp"),
+        date: cp.date || "",
+        label: cp.label || "Journée",
+        teams: Array.isArray(cp.teams)
+          ? cp.teams
+          : (Array.isArray(cp.participantIds) && cp.participantIds.length
+              ? [{ id: uid("tm"), name: "Équipe 1", memberIds: cp.participantIds.slice(0, 3) }]
+              : [])
+      }))
+    : d.championshipDates;
+
+  return {
+    ...d,
+    ...p,
+    clubMembers: Array.isArray(p.clubMembers) ? p.clubMembers : d.clubMembers,
+    challengeAdjustments: p.challengeAdjustments && typeof p.challengeAdjustments === "object" ? p.challengeAdjustments : {},
+    challengeEvents: Array.isArray(p.challengeEvents) ? p.challengeEvents : d.challengeEvents,
+    championshipDates,
+    contests: Array.isArray(p.contests) ? p.contests : d.contests
+  };
+}
+
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return normalizeState(JSON.parse(raw));
+  } catch {
+    return defaultState();
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  render();
+}
+
+async function hydrateFromSharedJsonIfEmpty() {
+  if (localStorage.getItem(STORAGE_KEY)) return;
+  try {
+    const res = await fetch(SHARED_DATA_URL, { cache: "no-store" });
+    if (!res.ok) return;
+    const shared = await res.json();
+    const d = defaultState();
+    const hasContent =
+      (Array.isArray(shared.challengeEvents) && shared.challengeEvents.length) ||
+      (Array.isArray(shared.championshipDates) && shared.championshipDates.length) ||
+      (Array.isArray(shared.contests) && shared.contests.length);
+    state = normalizeState({
+      ...d,
+      ...shared,
+      challengeEvents: hasContent && shared.challengeEvents.length ? shared.challengeEvents : d.challengeEvents,
+      championshipDates: hasContent && shared.championshipDates.length ? shared.championshipDates : d.championshipDates,
+      contests: hasContent && shared.contests.length ? shared.contests : d.contests
+    });
+    saveState();
+  } catch {
+    // Mode hors ligne ou sans fichier club-data.json : on garde l'état local
+  }
+}
+
+function memberById(id) { return state.clubMembers.find(m => m.id === id); }
+function memberName(id) { return memberById(id)?.name || "Joueur inconnu"; }
+
+function playerPalette(id) {
+  const str = String(id);
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) % 360;
+  return {
+    dot: `hsl(${hash}, 68%, 42%)`,
+    bg: `hsl(${hash}, 68%, 93%)`,
+    border: `hsl(${hash}, 68%, 72%)`,
+    ink: `hsl(${hash}, 52%, 22%)`
+  };
+}
+
+function playerChip(memberId) {
+  const c = playerPalette(memberId);
+  return `<span class="player-chip" style="--p-dot:${c.dot};--p-bg:${c.bg};--p-border:${c.border};--p-ink:${c.ink};"><span class="player-dot"></span>${escapeHtml(memberName(memberId))}</span>`;
+}
+
+function formatLabel(fmt) {
+  if (fmt === "1v1") return "1v1";
+  if (fmt === "2v2") return "2v2";
+  if (fmt === "3v3") return "3v3";
+  return "Mêlée";
+}
+
+function setActiveTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".tab").forEach(btn => {
+    const isActive = btn.dataset.tab === tab;
+    btn.classList.toggle("active", isActive);
+    btn.classList.toggle("secondary", !isActive);
+  });
+  document.querySelectorAll(".panel").forEach(panel => {
+    panel.classList.toggle("active", panel.id === `panel-${tab}`);
+  });
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+
+/* ---------------- TIRAGE MÊLÉE (SANS EXEMPT & 3v3 SI POSSIBLE) ---------------- */
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pairKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+
+function pairThreesAgainstEachOther(sizes) {
+  const out = sizes.map(s => s.slice());
+  const threeIndices = [];
+  for (let i = 0; i < out.length; i++) {
+    if (out[i][0] === 3 || out[i][1] === 3) threeIndices.push(i);
+  }
+  for (let k = 0; k + 1 < threeIndices.length; k += 2) {
+    const i = threeIndices[k], j = threeIndices[k + 1];
+    const total = out[i][0] + out[i][1] + out[j][0] + out[j][1];
+    if (total === 10) { out[i] = [3, 3]; out[j] = [2, 2]; }
+    else if (total === 12) { out[i] = [3, 3]; out[j] = [3, 3]; }
+  }
+  return out;
+}
+
+function buildMeleeSizes(n) {
+  if (n < 4) return { sizes: [], byeCount: 0 };
+  for (let byeCount = 0; byeCount <= 3; byeCount++) {
+    const active = n - byeCount;
+    if (active < 4) continue;
+    let best = null;
+    for (let sixes = 0; sixes <= Math.floor(active / 6); sixes++) {
+      const remAfter6 = active - sixes * 6;
+      for (let fives = 0; fives <= Math.floor(remAfter6 / 5); fives++) {
+        const rem = remAfter6 - fives * 5;
+        if (rem % 4 !== 0) continue;
+        const fours = rem / 4;
+        const pen = byeCount * 100000 + fives * 200 - sixes * 10;
+        if (!best || pen < best.penalty) best = { penalty: pen, sixes, fives, fours, byeCount };
+      }
+    }
+    if (best) {
+      const sizes = [];
+      for (let i = 0; i < best.sixes; i++) sizes.push([3, 3]);
+      for (let i = 0; i < best.fives; i++) sizes.push([2, 3]);
+      for (let i = 0; i < best.fours; i++) sizes.push([2, 2]);
+      return { sizes: pairThreesAgainstEachOther(shuffle(sizes)), byeCount: best.byeCount };
+    }
+  }
+  return { sizes: Array.from({ length: Math.floor(n / 4) }, () => [2, 2]), byeCount: 0 };
+}
+
+function planRound(ids, mode, byeCounts) {
+  const n = ids.length;
+  if (mode === "1v1") {
+    const ord = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]);
+    const byes = n % 2 === 1 ? [ord[0]] : [];
+    const act = shuffle(n % 2 === 1 ? ord.slice(1) : ord);
+    const matches = [];
+    for (let i = 0; i + 1 < act.length; i += 2) matches.push({ teamA: [act[i]], teamB: [act[i + 1]] });
+    return { matches, byes };
+  }
+  if (mode === "2v2" || mode === "3v3") {
+    const size = mode === "3v3" ? 3 : 2;
+    const groupSize = size * 2;
+    const byeCount = n % groupSize;
+    const byes = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]).slice(0, byeCount);
+    const byeSet = new Set(byes);
+    const pool = shuffle(ids.filter(id => !byeSet.has(id)));
+    const matches = [];
+    for (let i = 0; i + groupSize <= pool.length; i += groupSize) {
+      matches.push({ teamA: pool.slice(i, i + size), teamB: pool.slice(i + size, i + groupSize) });
+    }
+    return { matches, byes };
+  }
+  const { sizes, byeCount } = buildMeleeSizes(n);
+  const byes = byeCount > 0 ? shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]).slice(0, byeCount) : [];
+  const byeSet = new Set(byes);
+  const pool = shuffle(ids.filter(id => !byeSet.has(id)));
+  const matches = [];
+  let cur = 0;
+  for (const [sa, sb] of sizes) {
+    matches.push({ teamA: pool.slice(cur, cur + sa), teamB: pool.slice(cur + sa, cur + sa + sb) });
+    cur += sa + sb;
+  }
+  return { matches, byes };
+}
+
+function getActiveChallenge() {
+  return state.challengeEvents.find(e => e.id === state.activeChallengeId) || state.challengeEvents[0] || null;
+}
+
+function generateChallengeTournament(attempts = 600) {
+  const ev = getActiveChallenge();
+  if (!ev) return;
+  const ids = ev.participantIds.filter(id => Boolean(memberById(id)));
+  if (ids.length < 2) { ev.rounds = []; saveState(); return; }
+  let best = null;
+  for (let a = 0; a < attempts; a++) {
+    const mateHist = {}, oppHist = {}, byeCounts = Object.fromEntries(ids.map(id => [id, 0]));
+    let mateConflicts = 0, oppConflicts = 0;
+    const rounds = [];
+    for (let r = 0; r < ev.roundsCount; r++) {
+      const { matches: raw, byes } = planRound(ids, ev.mode, byeCounts);
+      byes.forEach(id => { byeCounts[id] += 1; });
+      const matches = raw.map((rm, idx) => {
+        for (const team of [rm.teamA, rm.teamB]) {
+          for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++) {
+            const k = pairKey(team[i], team[j]);
+            if (mateHist[k]) mateConflicts += mateHist[k];
+            mateHist[k] = (mateHist[k] || 0) + 1;
+          }
+        }
+        for (const x of rm.teamA) for (const y of rm.teamB) {
+          const k = pairKey(x, y);
+          if (oppHist[k]) oppConflicts += oppHist[k];
+          oppHist[k] = (oppHist[k] || 0) + 1;
+        }
+        return { id: `r${r + 1}_m${idx + 1}`, terrain: 1 + idx * 2, teamA: rm.teamA, teamB: rm.teamB, scoreA: "", scoreB: "", recorded: false };
+      });
+      rounds.push({ number: r + 1, byes, matches });
+    }
+    const score = mateConflicts * 10 + oppConflicts;
+    if (!best || score < best.score) { best = { score, rounds, conflicts: { teammates: mateConflicts, opponents: oppConflicts } }; if (score === 0) break; }
+  }
+  ev.rounds = best.rounds;
+  ev.conflicts = best.conflicts;
+  saveState();
+}
+
+function computeChallengeStandings(ev) {
+  if (!ev) return [];
+  const stats = new Map();
+  for (const id of ev.participantIds) {
+    if (!memberById(id)) continue;
+    stats.set(id, { memberId: id, played: 0, wins: 0, ptsFor: 0, ptsAgainst: 0, byes: 0 });
+  }
+  for (const r of (ev.rounds || [])) {
+    for (const id of (r.byes || [])) {
+      const s = stats.get(id);
+      if (s) { s.byes++; s.played++; s.wins++; s.ptsFor += 13; s.ptsAgainst += 7; }
+    }
+    for (const m of (r.matches || [])) {
+      if (!m.recorded) continue;
+      const sA = Number(m.scoreA), sB = Number(m.scoreB);
+      m.teamA.forEach(id => { const s = stats.get(id); if (s) { s.played++; s.ptsFor += sA; s.ptsAgainst += sB; if (sA > sB) s.wins++; } });
+      m.teamB.forEach(id => { const s = stats.get(id); if (s) { s.played++; s.ptsFor += sB; s.ptsAgainst += sA; if (sB > sA) s.wins++; } });
+    }
+  }
+  const sorted = Array.from(stats.values()).sort((a, b) =>
+    (b.wins - a.wins) || ((b.ptsFor - b.ptsAgainst) - (a.ptsFor - a.ptsAgainst)) || (b.ptsFor - a.ptsFor)
+  );
+  const n = sorted.length;
+  return sorted.map((row, idx) => ({ ...row, rank: idx + 1, points: n - idx }));
+}
+
+function getActiveChampionship() {
+  return state.championshipDates.find(c => c.id === state.activeChampionshipId) || state.championshipDates[0] || null;
+}
+
+/* ---------------- RENDU ---------------- */
+function renderClubRoster() {
+  const el = document.getElementById("clubRosterList");
+  el.innerHTML = state.clubMembers.length
+    ? state.clubMembers.map(m => `
+        <div class="roster-card">
+          <input type="text" data-rename-member="${m.id}" value="${escapeHtml(m.name)}" />
+          <button type="button" class="danger small" data-delete-member="${m.id}">×</button>
+        </div>
+      `).join("")
+    : `<p class="muted">Aucun joueur enregistré.</p>`;
+}
+
+function renderChallenge() {
+  const datesEl = document.getElementById("challengeDatesList");
+  const sorted = state.challengeEvents.slice().sort((a, b) => b.date.localeCompare(a.date));
+  datesEl.innerHTML = sorted.length
+    ? sorted.map(ev => `
+        <div class="date-item ${ev.id === state.activeChallengeId ? "active" : ""}" data-select-challenge="${ev.id}">
+          <div>
+            <strong>${escapeHtml(ev.date)}</strong> — ${escapeHtml(ev.title)}<br />
+            <span class="badge ${ev.importedToFinal ? "imported" : ""}">${ev.importedToFinal ? "Importé au final" : "Non importé"}</span>
+            <span class="muted">${ev.participantIds.length} j.</span>
+          </div>
+          <button type="button" class="danger small" data-delete-challenge="${ev.id}">×</button>
+        </div>
+      `).join("")
+    : `<p class="muted">Aucune date de challenge.</p>`;
+
+  const ev = getActiveChallenge();
+  const titleEl = document.getElementById("challengeActiveTitle");
+  const badgesEl = document.getElementById("challengeStatusBadges");
+  const pickerEl = document.getElementById("challengePicker");
+  const summaryEl = document.getElementById("challengeSummary");
+  const roundsEl = document.getElementById("challengeRoundsContainer");
+  const contestRankEl = document.getElementById("challengeContestRankingBody");
+  const importedEditorEl = document.getElementById("challengeImportedEditor");
+
+  if (!ev) {
+    titleEl.textContent = "Sélectionne une date";
+    badgesEl.innerHTML = ""; pickerEl.innerHTML = ""; summaryEl.textContent = "";
+    roundsEl.textContent = "Aucune date sélectionnée."; contestRankEl.innerHTML = "";
+    importedEditorEl.textContent = "Aucun résultat importé pour cette date.";
+  } else {
+    state.activeChallengeId = ev.id;
+    titleEl.textContent = `${ev.date} — ${ev.title}`;
+    badgesEl.innerHTML =
+      `<span class="badge">${formatLabel(ev.mode)}</span> ` +
+      `<span class="badge ${ev.importedToFinal ? "imported" : ""}">${ev.importedToFinal ? "Résultats importés au classement final" : "Non importé au classement final"}</span>`;
+    document.getElementById("challengeModeSelect").value = ev.mode;
+    document.getElementById("challengeRoundsSelect").value = String(ev.roundsCount);
+
+    const selectedSet = new Set(ev.participantIds);
+    pickerEl.innerHTML = state.clubMembers.map(m => `
+      <button type="button" class="pick-chip ${selectedSet.has(m.id) ? "selected" : ""}" data-toggle-challenge-member="${m.id}">${escapeHtml(m.name)}</button>
+    `).join("");
+
+    summaryEl.textContent = `${ev.participantIds.length} joueur(s) · Doublons coéquipiers : ${ev.conflicts?.teammates || 0} · Doublons adversaires : ${ev.conflicts?.opponents || 0}`;
+
+    roundsEl.innerHTML = (ev.rounds && ev.rounds.length)
+      ? ev.rounds.map((r, rIdx) => `
+          <div class="round-block">
+            <h3>Partie ${r.number} ${r.byes.length ? `<span class="muted">— Exempt(s) : ${r.byes.map(playerChip).join(" ")}</span>` : ""}</h3>
+            ${r.matches.map(m => `
+              <div class="match">
+                <div class="muted">Terrain ${m.terrain} (${m.teamA.length}v${m.teamB.length}) ${m.recorded ? "(validé)" : ""}</div>
+                <div class="teams">
+                  <div class="team-list"><strong>A :</strong> ${m.teamA.map(playerChip).join(" ")}</div>
+                  <div class="score-box">
+                    <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
+                    <span>-</span>
+                    <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
+                    <button type="button" data-validate-round="${rIdx}" data-validate-match="${m.id}">OK</button>
+                  </div>
+                  <div class="team-list"><strong>B :</strong> ${m.teamB.map(playerChip).join(" ")}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `).join("")
+      : "Sélectionne des joueurs puis clique sur « Tirer les parties ».";
+
+    const standings = computeChallengeStandings(ev);
+    contestRankEl.innerHTML = standings.length
+      ? standings.map(s => `
+          <tr>
+            <td>${s.rank}</td><td>${playerChip(s.memberId)}</td><td>${s.played}</td>
+            <td>${s.wins}</td><td>${s.ptsFor - s.ptsAgainst}</td><td><strong>${s.points}</strong></td>
+          </tr>
+        `).join("")
+      : `<tr><td colspan="6" class="muted">Aucun joueur inscrit.</td></tr>`;
+
+    if (ev.importedToFinal && Array.isArray(ev.importedStandings) && ev.importedStandings.length) {
+      importedEditorEl.innerHTML = `
+        <table>
+          <thead><tr><th>Joueur</th><th>Rang</th><th>Points importés</th></tr></thead>
+          <tbody>
+            ${ev.importedStandings.map(row => `
+              <tr>
+                <td>${playerChip(row.memberId)}</td>
+                <td>#${row.rank}</td>
+                <td><input class="pts-input" type="number" data-imported-pts="${row.memberId}" value="${row.points}" /></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    } else {
+      importedEditorEl.textContent = "Aucun résultat importé pour cette date.";
+    }
+  }
+
+  const totals = new Map();
+  for (const item of state.challengeEvents) {
+    if (!item.importedToFinal || !Array.isArray(item.importedStandings)) continue;
+    for (const row of item.importedStandings) {
+      if (!memberById(row.memberId)) continue;
+      const cur = totals.get(row.memberId) || { memberId: row.memberId, challengesCount: 0, contestPoints: 0 };
+      cur.challengesCount += 1;
+      cur.contestPoints += Number(row.points) || 0;
+      totals.set(row.memberId, cur);
+    }
+  }
+  for (const [memberId, adj] of Object.entries(state.challengeAdjustments)) {
+    if (!memberById(memberId) || !Number(adj)) continue;
+    if (!totals.has(memberId)) totals.set(memberId, { memberId, challengesCount: 0, contestPoints: 0 });
+  }
+
+  const finalRows = Array.from(totals.values())
+    .map(r => {
+      const adj = Number(state.challengeAdjustments[r.memberId] || 0);
+      return { ...r, adj, total: r.contestPoints + adj };
+    })
+    .sort((a, b) => b.total - a.total || b.challengesCount - a.challengesCount);
+
+  document.getElementById("challengeFinalBody").innerHTML = finalRows.length
+    ? finalRows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td><td>${playerChip(r.memberId)}</td><td>${r.challengesCount}</td>
+          <td>${r.contestPoints}</td>
+          <td><input class="adj-input" type="number" data-adj-member="${r.memberId}" value="${r.adj}" /></td>
+          <td><strong>${r.total}</strong></td>
+        </tr>
+      `).join("")
+    : `<tr><td colspan="6" class="muted">Aucun résultat importé au classement final.</td></tr>`;
+}
+
+function renderChampionship() {
+  const listEl = document.getElementById("championshipDatesList");
+  const sorted = state.championshipDates.slice().sort((a, b) => b.date.localeCompare(a.date));
+  listEl.innerHTML = sorted.length
+    ? sorted.map(cp => `
+        <div class="date-item ${cp.id === state.activeChampionshipId ? "active" : ""}" data-select-championship="${cp.id}">
+          <div>
+            <strong>${escapeHtml(cp.date)}</strong> — ${escapeHtml(cp.label)}<br />
+            <span class="muted">${(cp.teams || []).length} équipe(s)</span>
+          </div>
+          <button type="button" class="danger small" data-delete-championship="${cp.id}">×</button>
+        </div>
+      `).join("")
+    : `<p class="muted">Aucune date de championnat.</p>`;
+
+  const cp = getActiveChampionship();
+  const titleEl = document.getElementById("championshipActiveTitle");
+  const pickerEl = document.getElementById("championshipPicker");
+  const teamsEl = document.getElementById("championshipTeamsList");
+
+  if (!cp) {
+    titleEl.textContent = "Sélectionne une journée";
+    pickerEl.innerHTML = ""; teamsEl.innerHTML = "";
+    return;
+  }
+  state.activeChampionshipId = cp.id;
+  titleEl.textContent = `${cp.date} — ${cp.label}`;
+
+  const alreadyInTeam = new Set((cp.teams || []).flatMap(t => t.memberIds));
+  const draftSet = new Set(draftTeamMemberIds);
+
+  pickerEl.innerHTML = state.clubMembers.map(m => {
+    const isDraft = draftSet.has(m.id);
+    const isAssigned = alreadyInTeam.has(m.id);
+    const disabled = !isDraft && (isAssigned || draftTeamMemberIds.length >= 3);
+    return `
+      <button type="button" class="pick-chip ${isDraft ? "selected" : ""}" data-toggle-draft-member="${m.id}" ${disabled ? "disabled" : ""}>
+        ${escapeHtml(m.name)}${isAssigned ? " ✓" : ""}
+      </button>
+    `;
+  }).join("");
+
+  document.getElementById("draftTeamCount").textContent = `${draftTeamMemberIds.length} / 3 joueur(s)`;
+
+  teamsEl.innerHTML = (cp.teams && cp.teams.length)
+    ? cp.teams.map((t, i) => `
+        <div class="team-card">
+          <div class="team-list">
+            <span class="badge">Équipe ${i + 1} (${t.memberIds.length}j)</span>
+            <strong>${escapeHtml(t.name)}</strong>
+            ${t.memberIds.map(playerChip).join(" ")}
+          </div>
+          <button type="button" class="danger small" data-delete-team="${t.id}">Supprimer</button>
+        </div>
+      `).join("")
+    : `<p class="muted">Aucune équipe validée pour cette journée.</p>`;
+}
+
+function renderContests() {
+  const el = document.getElementById("contestsList");
+  const sorted = state.contests.slice().sort((a, b) => b.date.localeCompare(a.date));
+  el.innerHTML = sorted.length
+    ? sorted.map(c => `
+        <div class="contest-card">
+          <div class="row">
+            <input type="date" data-contest-date="${c.id}" value="${escapeHtml(c.date)}" />
+            <input type="text" data-contest-title="${c.id}" value="${escapeHtml(c.title)}" />
+            <span class="badge">${formatLabel(c.format)}</span>
+          </div>
+          <button type="button" class="danger small" data-delete-contest="${c.id}">Supprimer</button>
+        </div>
+      `).join("")
+    : `<p class="muted">Aucun concours ajouté.</p>`;
+}
+
+function render() {
+  renderClubRoster();
+  renderChallenge();
+  renderChampionship();
+  renderContests();
+  setActiveTab(state.activeTab);
+}
+
+/* ---------------- EXPORT / IMPORT PARTAGÉ ---------------- */
+document.getElementById("exportJsonBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `club-petanque-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+document.getElementById("importJsonInput").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    state = normalizeState(parsed);
+    draftTeamMemberIds = [];
+    saveState();
+  } catch {
+    alert("Fichier JSON invalide.");
+  }
+  e.target.value = "";
+};
+
+/* ---------------- ÉVÉNEMENTS ---------------- */
+document.querySelectorAll(".tab").forEach(btn => { btn.onclick = () => setActiveTab(btn.dataset.tab); });
+
+// Club
+document.getElementById("clubAddForm").onsubmit = (e) => {
+  e.preventDefault();
+  const input = document.getElementById("clubNameInput");
+  const name = input.value.trim();
+  if (!name) return;
+  state.clubMembers.push({ id: uid("m"), name });
+  input.value = "";
+  saveState();
+};
+
+document.getElementById("clubRosterList").addEventListener("change", (e) => {
+  const id = e.target.dataset.renameMember;
+  if (!id) return;
+  const m = memberById(id);
+  if (m) { m.name = e.target.value.trim() || m.name; saveState(); }
+});
+
+document.getElementById("clubRosterList").addEventListener("click", (e) => {
+  const id = e.target.dataset.deleteMember;
+  if (!id) return;
+  state.clubMembers = state.clubMembers.filter(m => m.id !== id);
+  state.challengeEvents.forEach(ev => {
+    ev.participantIds = ev.participantIds.filter(pid => pid !== id);
+    ev.importedStandings = ev.importedStandings.filter(row => row.memberId !== id);
+  });
+  state.championshipDates.forEach(cp => {
+    cp.teams = (cp.teams || [])
+      .map(t => ({ ...t, memberIds: t.memberIds.filter(pid => pid !== id) }))
+      .filter(t => t.memberIds.length > 0);
+  });
+  draftTeamMemberIds = draftTeamMemberIds.filter(pid => pid !== id);
+  delete state.challengeAdjustments[id];
+  saveState();
+});
+
+// Challenge
+document.getElementById("challengeAddForm").onsubmit = (e) => {
+  e.preventDefault();
+  const date = document.getElementById("challengeDateInput").value;
+  const title = document.getElementById("challengeTitleInput").value.trim();
+  if (!date || !title) return;
+  const id = uid("ch");
+  state.challengeEvents.unshift({
+    id, date, title, mode: "melee", roundsCount: 3,
+    participantIds: [], rounds: [], conflicts: { teammates: 0, opponents: 0 },
+    importedToFinal: false, importedStandings: []
+  });
+  state.activeChallengeId = id;
+  e.target.reset();
+  saveState();
+};
+
+document.getElementById("challengeDatesList").addEventListener("click", (e) => {
+  const delId = e.target.dataset.deleteChallenge;
+  if (delId) {
+    state.challengeEvents = state.challengeEvents.filter(ev => ev.id !== delId);
+    state.activeChallengeId = state.challengeEvents[0]?.id || null;
+    saveState(); return;
+  }
+  const card = e.target.closest("[data-select-challenge]");
+  if (card) { state.activeChallengeId = card.dataset.selectChallenge; saveState(); }
+});
+
+document.getElementById("challengeModeSelect").onchange = (e) => { const ev = getActiveChallenge(); if (ev) { ev.mode = e.target.value; saveState(); } };
+document.getElementById("challengeRoundsSelect").onchange = (e) => { const ev = getActiveChallenge(); if (ev) { ev.roundsCount = Number(e.target.value); saveState(); } };
+
+document.getElementById("challengePicker").addEventListener("click", (e) => {
+  const memberId = e.target.dataset.toggleChallengeMember;
+  const ev = getActiveChallenge();
+  if (!memberId || !ev) return;
+  const idx = ev.participantIds.indexOf(memberId);
+  if (idx >= 0) ev.participantIds.splice(idx, 1); else ev.participantIds.push(memberId);
+  saveState();
+});
+
+document.getElementById("challengeGenerateBtn").onclick = () => generateChallengeTournament(600);
+document.getElementById("challengeOptimizeBtn").onclick = () => generateChallengeTournament(2000);
+
+document.getElementById("challengeRoundsContainer").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-validate-match]");
+  const ev = getActiveChallenge();
+  if (!btn || !ev) return;
+  const m = ev.rounds[Number(btn.dataset.validateRound)]?.matches.find(x => x.id === btn.dataset.validateMatch);
+  if (!m) return;
+  const sA = parseInt(document.getElementById(`sA_${m.id}`).value, 10);
+  const sB = parseInt(document.getElementById(`sB_${m.id}`).value, 10);
+  if (Number.isNaN(sA) || Number.isNaN(sB)) return;
+  m.scoreA = sA; m.scoreB = sB; m.recorded = true;
+  saveState();
+});
+
+document.getElementById("challengeImportBtn").onclick = () => {
+  const ev = getActiveChallenge();
+  if (!ev) return;
+  const standings = computeChallengeStandings(ev);
+  if (!standings.length) return;
+  ev.importedStandings = standings.map(s => ({ memberId: s.memberId, rank: s.rank, points: s.points }));
+  ev.importedToFinal = true;
+  saveState();
+};
+
+document.getElementById("challengeUnimportBtn").onclick = () => {
+  const ev = getActiveChallenge();
+  if (!ev) return;
+  ev.importedToFinal = false; ev.importedStandings = [];
+  saveState();
+};
+
+document.getElementById("challengeImportedEditor").addEventListener("change", (e) => {
+  const memberId = e.target.dataset.importedPts;
+  const ev = getActiveChallenge();
+  const row = ev?.importedStandings.find(r => r.memberId === memberId);
+  if (row) { row.points = parseInt(e.target.value, 10) || 0; saveState(); }
+});
+
+document.getElementById("challengeFinalBody").addEventListener("change", (e) => {
+  const memberId = e.target.dataset.adjMember;
+  if (!memberId) return;
+  state.challengeAdjustments[memberId] = parseInt(e.target.value, 10) || 0;
+  saveState();
+});
+
+// Championnat (équipes de 1, 2 ou 3 joueurs)
+document.getElementById("championshipAddForm").onsubmit = (e) => {
+  e.preventDefault();
+  const date = document.getElementById("championshipDateInput").value;
+  const label = document.getElementById("championshipLabelInput").value.trim();
+  if (!date || !label) return;
+  const id = uid("cp");
+  state.championshipDates.unshift({ id, date, label, teams: [] });
+  state.activeChampionshipId = id;
+  draftTeamMemberIds = [];
+  e.target.reset();
+  saveState();
+};
+
+document.getElementById("championshipDatesList").addEventListener("click", (e) => {
+  const delId = e.target.dataset.deleteChampionship;
+  if (delId) {
+    state.championshipDates = state.championshipDates.filter(cp => cp.id !== delId);
+    state.activeChampionshipId = state.championshipDates[0]?.id || null;
+    draftTeamMemberIds = [];
+    saveState(); return;
+  }
+  const card = e.target.closest("[data-select-championship]");
+  if (card) { state.activeChampionshipId = card.dataset.selectChampionship; draftTeamMemberIds = []; saveState(); }
+});
+
+document.getElementById("championshipPicker").addEventListener("click", (e) => {
+  const memberId = e.target.dataset.toggleDraftMember;
+  if (!memberId) return;
+  const idx = draftTeamMemberIds.indexOf(memberId);
+  if (idx >= 0) draftTeamMemberIds.splice(idx, 1);
+  else if (draftTeamMemberIds.length < 3) draftTeamMemberIds.push(memberId);
+  renderChampionship();
+});
+
+document.getElementById("clearDraftTeamBtn").onclick = () => {
+  draftTeamMemberIds = [];
+  document.getElementById("teamNameInput").value = "";
+  renderChampionship();
+};
+
+document.getElementById("validateTeamBtn").onclick = () => {
+  const cp = getActiveChampionship();
+  if (!cp || draftTeamMemberIds.length < 1 || draftTeamMemberIds.length > 3) return;
+  const input = document.getElementById("teamNameInput");
+  const name = input.value.trim() || `Équipe ${(cp.teams?.length || 0) + 1}`;
+  cp.teams = cp.teams || [];
+  cp.teams.push({ id: uid("tm"), name, memberIds: draftTeamMemberIds.slice() });
+  draftTeamMemberIds = [];
+  input.value = "";
+  saveState();
+};
+
+document.getElementById("championshipTeamsList").addEventListener("click", (e) => {
+  const teamId = e.target.dataset.deleteTeam;
+  const cp = getActiveChampionship();
+  if (!teamId || !cp) return;
+  cp.teams = (cp.teams || []).filter(t => t.id !== teamId);
+  saveState();
+});
+
+// Concours
+document.getElementById("contestAddForm").onsubmit = (e) => {
+  e.preventDefault();
+  const date = document.getElementById("contestDateInput").value;
+  const title = document.getElementById("contestTitleInput").value.trim();
+  const format = document.getElementById("contestFormatSelect").value;
+  if (!date || !title) return;
+  state.contests.unshift({ id: uid("ct"), date, title, format });
+  e.target.reset();
+  saveState();
+};
+
+document.getElementById("contestsList").addEventListener("change", (e) => {
+  const dateId = e.target.dataset.contestDate, titleId = e.target.dataset.contestTitle;
+  const c = state.contests.find(x => x.id === (dateId || titleId));
+  if (!c) return;
+  if (dateId) c.date = e.target.value;
+  if (titleId) c.title = e.target.value.trim() || c.title;
+  saveState();
+});
+
+document.getElementById("contestsList").addEventListener("click", (e) => {
+  const id = e.target.dataset.deleteContest;
+  if (!id) return;
+  state.contests = state.contests.filter(x => x.id !== id);
+  saveState();
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+}
+
+render();
+hydrateFromSharedJsonIfEmpty();
