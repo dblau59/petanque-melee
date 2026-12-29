@@ -54,6 +54,8 @@ let draftTeamMemberIds = [];
 let isAdminUnlocked = false;
 let lastAutoBackupAt = 0;
 let publishTimer = null;
+const PUBLIC_RELOAD_COOLDOWN_MS = 60000;
+let lastPublicLoadAt = 0;
 
 function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -263,7 +265,14 @@ function applyIncomingPayload(raw) {
   return true;
 }
 
-async function loadPublicJson(showMessage = false) {
+async function loadPublicJson(showMessage = false, force = false) {
+  const now = Date.now();
+  if (!force && lastPublicLoadAt && (now - lastPublicLoadAt) < PUBLIC_RELOAD_COOLDOWN_MS) {
+    const remainingSec = Math.ceil((PUBLIC_RELOAD_COOLDOWN_MS - (now - lastPublicLoadAt)) / 1000);
+    setSyncStatus(`Cache récent : prochain contrôle auto dans ${remainingSec} s`);
+    return;
+  }
+
   if (hasRemoteBin()) {
     try {
       const res = await fetch(`${JSONBIN_URL}/latest?t=${Date.now()}`, {
@@ -273,12 +282,36 @@ async function loadPublicJson(showMessage = false) {
       if (res.ok) {
         const raw = await res.json();
         if (applyIncomingPayload(raw)) {
+          lastPublicLoadAt = Date.now();
           const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
           setSyncStatus(`En ligne (JSONBin) : à jour${stamp}`);
           if (showMessage) alert("Données en ligne rechargées.");
           return;
         }
       }
+    } catch {
+      // Repli vers le JSON GitHub si JSONBin est inaccessible
+    }
+  }
+
+  try {
+    const res = await fetch(`${PUBLIC_DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) {
+      setSyncStatus("Mode GitHub Pages : pas de data/club-public.json (cache local)");
+      return;
+    }
+    const raw = await res.json();
+    if (applyIncomingPayload(raw)) {
+      lastPublicLoadAt = Date.now();
+      const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
+      setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
+      if (showMessage) alert("Données publiques rechargées.");
+    }
+  } catch {
+    setSyncStatus("Mode GitHub Pages : stockage local (appareil)");
+    if (showMessage) alert("Impossible de charger les données distantes.");
+  }
+}
     } catch {
       // Repli vers le JSON GitHub si JSONBin est inaccessible
     }
@@ -832,7 +865,7 @@ document.getElementById("lockAdminBtn").onclick = () => {
   render();
 };
 
-document.getElementById("reloadPublicJsonBtn").onclick = () => loadPublicJson(true);
+document.getElementById("reloadPublicJsonBtn").onclick = () => loadPublicJson(true, true);
 
 document.getElementById("exportJsonBtn").onclick = () => downloadPublicJson();
 
@@ -1147,7 +1180,7 @@ document.getElementById("contestsList").addEventListener("click", (e) => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !isAdminUnlocked) {
-    loadPublicJson(false);
+    loadPublicJson(false, false);
   }
 });
 
