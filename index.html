@@ -4,62 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1f6f54" />
-  <title>Mêlée Pétanque — Concours 3 &amp; 4 parties</title>
+  <title>Mêlée Pétanque — Club, Challenge, Championnat &amp; Concours</title>
   <link rel="manifest" href="./manifest.json" />
-  <style>
-    :root {
-      --bg: #f4f5f2; --card: #ffffff; --ink: #1b2420; --muted: #5c6b64;
-      --accent: #1f6f54; --accent-ink: #ffffff; --border: #dce2de;
-      --soft: #eef3f0; --danger: #b83227;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); padding: 16px; }
-    .wrap { max-width: 1020px; margin: 0 auto; display: grid; gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    .brand-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-    .brand-logo {
-      width: 56px; height: 56px; object-fit: cover;
-      border-radius: 10px; border: 1px solid var(--border);
-      background: #fff; flex: 0 0 auto;
-    }
-    h1, h2, h3 { margin: 0 0 12px; }
-    .brand-header h1 { margin: 0; }
-    .brand-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
-    h1 { font-size: 1.25rem; }
-    h2 { font-size: 1.08rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
-    input[type="number"].count { width: 92px; }
-    button { background: var(--accent); color: var(--accent-ink); border: none; cursor: pointer; font-weight: 600; }
-    button.secondary { background: var(--soft); color: var(--ink); border: 1px solid var(--border); }
-    button.danger { background: var(--danger); color: #fff; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    .tab.active { outline: 2px solid var(--ink); }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .match { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; display: grid; gap: 8px; }
-    .teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
-    @media (max-width: 680px) { .teams { grid-template-columns: 1fr; } }
-    .team-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .score-box { display: flex; gap: 6px; align-items: center; justify-content: center; }
-    .score-box input { width: 64px; text-align: center; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
-    .muted { color: var(--muted); font-size: 0.9rem; }
-    .badge { display: inline-block; background: var(--soft); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; margin-right: 6px; }
-    .badge.active-mode { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-    .names-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-top: 10px; }
-    .player-chip {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 3px 9px; border-radius: 999px;
-      border: 1px solid var(--p-border); background: var(--p-bg); color: var(--p-ink);
-      font-size: 0.88rem; font-weight: 600;
-    }
-    .player-dot {
-      width: 9px; height: 9px; border-radius: 50%; background: var(--p-dot); flex: 0 0 auto;
-    }
-    .name-input { border-left: 6px solid var(--p-dot); background: var(--p-bg); }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="wrap">
@@ -71,469 +18,167 @@
           alt="Logo Amicale bouliste boulonnaise"
           onerror="this.style.display='none'"
         />
-        <div>
-          <h1>Mêlée Pétanque — Tirage automatique</h1>
+        <div class="grow">
+          <h1>Mêlée Pétanque — Gestion du club</h1>
           <p class="brand-sub">Amicale bouliste boulonnaise</p>
         </div>
-      </div>
-      <div class="tabs">
-        <button class="tab active" data-tab="tournoi">Tournoi &amp; Scores</button>
-        <button class="tab secondary" data-tab="options">Options &amp; Formats</button>
-        <button class="tab secondary" data-tab="joueurs">Noms des joueurs</button>
-      </div>
-
-      <div id="panel-tournoi" class="panel active">
         <div class="row">
-          <label for="playerCount">Nombre de joueurs :</label>
-          <input id="playerCount" class="count" type="number" min="2" max="200" value="12" />
-          <button id="generateBtn">Générer &amp; Tirer</button>
-          <button id="optimizeBtn" class="secondary">Re-chercher moins de doublons</button>
-          <button id="resetBtn" class="danger">Réinitialiser</button>
+          <button type="button" class="secondary small" id="exportJsonBtn">Exporter JSON</button>
+          <label class="button secondary small file-btn">
+            Importer JSON
+            <input type="file" id="importJsonInput" accept="application/json" hidden />
+          </label>
         </div>
-        <p id="summary" class="muted"></p>
       </div>
 
-      <div id="panel-options" class="panel">
-        <div class="row">
-          <label for="roundsSelect">Nombre de parties :</label>
-          <select id="roundsSelect">
-            <option value="3">3 parties</option>
-            <option value="4">4 parties</option>
-          </select>
-          <label for="modeSelect">Format :</label>
-          <select id="modeSelect">
+      <nav class="tabs" aria-label="Navigation principale">
+        <button class="tab active" type="button" data-tab="joueurs">Joueurs du club</button>
+        <button class="tab secondary" type="button" data-tab="challenge">Challenge</button>
+        <button class="tab secondary" type="button" data-tab="championnat">Championnat</button>
+        <button class="tab secondary" type="button" data-tab="concours">Concours</button>
+      </nav>
+
+      <!-- 1. JOUEURS DU CLUB -->
+      <section id="panel-joueurs" class="panel active">
+        <form id="clubAddForm" class="row">
+          <input id="clubNameInput" type="text" placeholder="Prénom / Nom du joueur..." required />
+          <button type="submit">Ajouter au club</button>
+        </form>
+        <p class="muted hint-space">
+          Clique sur un joueur dans <strong>Challenge</strong> ou <strong>Championnat</strong> pour composer les équipes ou inscriptions.
+        </p>
+        <div id="clubRosterList" class="roster-grid"></div>
+      </section>
+
+      <!-- 2. CHALLENGE -->
+      <section id="panel-challenge" class="panel">
+        <form id="challengeAddForm" class="row">
+          <input id="challengeDateInput" type="date" required />
+          <input id="challengeTitleInput" type="text" placeholder="Ex. Challenge Mêlée #1" required />
+          <button type="submit">Ajouter une date</button>
+        </form>
+
+        <div class="split-layout">
+          <div class="sub-card">
+            <h3>Dates du Challenge</h3>
+            <div id="challengeDatesList" class="list-stack"></div>
+          </div>
+
+          <div class="sub-card">
+            <div class="row space-between">
+              <div>
+                <h3 id="challengeActiveTitle">Sélectionne une date</h3>
+                <div id="challengeStatusBadges" class="badges-row"></div>
+              </div>
+              <div class="row">
+                <select id="challengeModeSelect" aria-label="Format">
+                  <option value="melee">Mêlée</option>
+                  <option value="1v1">1v1</option>
+                  <option value="2v2">2v2</option>
+                  <option value="3v3">3v3</option>
+                </select>
+                <select id="challengeRoundsSelect" aria-label="Nombre de parties">
+                  <option value="3">3 parties</option>
+                  <option value="4">4 parties</option>
+                </select>
+                <button type="button" id="challengeGenerateBtn">Tirer les parties</button>
+                <button type="button" id="challengeOptimizeBtn" class="secondary">Moins de doublons</button>
+              </div>
+            </div>
+
+            <p class="muted hint-space">Cliquer sur un joueur du club pour l’inscrire / le retirer de cette date :</p>
+            <div id="challengePicker" class="picker-chips"></div>
+
+            <div class="row section-gap space-between">
+              <span id="challengeSummary" class="muted"></span>
+              <div class="row">
+                <button type="button" id="challengeImportBtn">Importer au classement final</button>
+                <button type="button" id="challengeUnimportBtn" class="secondary">Retirer du classement</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-card section-gap">
+          <h3>Parties &amp; Scores du concours sélectionné</h3>
+          <div id="challengeRoundsContainer" class="muted">Sélectionne des joueurs puis clique sur « Tirer les parties ».</div>
+        </div>
+
+        <div class="sub-card section-gap">
+          <h3>Classement du concours sélectionné (Victoires puis Goal-average)</h3>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Joueur</th><th>J</th><th>V</th><th>Diff</th><th>Pts Challenge</th></tr>
+            </thead>
+            <tbody id="challengeContestRankingBody"></tbody>
+          </table>
+        </div>
+
+        <div class="sub-card section-gap">
+          <h3>Points importés pour ce concours (modifiables)</h3>
+          <div id="challengeImportedEditor" class="muted">Aucun résultat importé pour cette date.</div>
+        </div>
+
+        <div class="sub-card section-gap">
+          <h3>Classement final du Challenge (modifications manuelles possibles)</h3>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Joueur</th><th>Challenges</th><th>Pts concours</th><th>Ajustement</th><th>Total final</th></tr>
+            </thead>
+            <tbody id="challengeFinalBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. CHAMPIONNAT (Équipes de 1, 2 ou 3 joueurs) -->
+      <section id="panel-championnat" class="panel">
+        <form id="championshipAddForm" class="row">
+          <input id="championshipDateInput" type="date" required />
+          <input id="championshipLabelInput" type="text" placeholder="Ex. Journée 1, Phase finale..." required />
+          <button type="submit">Ajouter une date</button>
+        </form>
+
+        <div class="split-layout">
+          <div class="sub-card">
+            <h3>Dates du Championnat</h3>
+            <div id="championshipDatesList" class="list-stack"></div>
+          </div>
+
+          <div class="sub-card">
+            <h3 id="championshipActiveTitle">Sélectionne une journée</h3>
+            <p class="muted">Sélectionne <strong>1, 2 ou 3 joueurs</strong> du club, nomme l’équipe puis clique sur <strong>Valider l’équipe</strong> :</p>
+            <div id="championshipPicker" class="picker-chips"></div>
+
+            <div class="row section-gap">
+              <input id="teamNameInput" type="text" placeholder="Nom de l'équipe (optionnel)" />
+              <button type="button" id="validateTeamBtn">Valider l’équipe</button>
+              <button type="button" id="clearDraftTeamBtn" class="secondary">Effacer sélection</button>
+              <span id="draftTeamCount" class="muted">0 / 3 joueur(s)</span>
+            </div>
+
+            <div id="championshipTeamsList" class="list-stack section-gap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. CONCOURS -->
+      <section id="panel-concours" class="panel">
+        <form id="contestAddForm" class="row">
+          <input id="contestDateInput" type="date" required />
+          <input id="contestTitleInput" type="text" placeholder="Ex. Concours du samedi" required />
+          <select id="contestFormatSelect" aria-label="Format du concours">
             <option value="melee">Mêlée</option>
             <option value="1v1">1v1</option>
             <option value="2v2">2v2</option>
             <option value="3v3">3v3</option>
           </select>
-          <button id="applyOptionsBtn">Appliquer &amp; Re-tirer</button>
-        </div>
-        <p id="selectedFormatHint" class="muted" style="margin-top:10px;"></p>
-      </div>
-
-      <div id="panel-joueurs" class="panel">
-        <div id="namesGrid" class="names-grid"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Parties tirées</h2>
-      <div id="roundsContainer" class="muted">Aucun tirage généré.</div>
-    </div>
-
-    <div class="card">
-      <h2>Classement (Victoires puis Goal-average)</h2>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Joueur</th><th>J</th><th>V</th><th>PM</th><th>PE</th><th>Diff</th><th>Exempts</th></tr>
-        </thead>
-        <tbody id="rankingBody"></tbody>
-      </table>
+          <button type="submit">Ajouter la date</button>
+        </form>
+        <div id="contestsList" class="list-stack"></div>
+      </section>
     </div>
   </div>
 
-  <script>
-    const STORAGE_KEY = "melee_petanque_safe_v1";
-    const defaultState = () => ({
-      playerCount: 12, roundsCount: 3, mode: "melee",
-      players: [], rounds: [], conflicts: { teammates: 0, opponents: 0 }
-    });
-
-    let state = loadState();
-
-    function playerPalette(id) {
-      const hue = ((id * 137.508) % 360 + 360) % 360;
-      const sat = 68;
-      return {
-        dot: `hsl(${hue.toFixed(1)}, ${sat}%, 42%)`,
-        bg: `hsl(${hue.toFixed(1)}, ${sat}%, 93%)`,
-        border: `hsl(${hue.toFixed(1)}, ${sat}%, 72%)`,
-        ink: `hsl(${hue.toFixed(1)}, 52%, 22%)`
-      };
-    }
-
-    function playerStyleVars(id) {
-      const c = playerPalette(id);
-      return `--p-dot:${c.dot};--p-bg:${c.bg};--p-border:${c.border};--p-ink:${c.ink};`;
-    }
-
-    function playerChip(id) {
-      const label = escapeHtml(nameOf(id));
-      return `<span class="player-chip" style="${playerStyleVars(id)}"><span class="player-dot"></span>${label}</span>`;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return defaultState();
-        const parsed = JSON.parse(raw);
-        const validModes = ["melee", "1v1", "2v2", "3v3"];
-        return {
-          ...defaultState(),
-          ...parsed,
-          mode: validModes.includes(parsed.mode) ? parsed.mode : "melee",
-          players: Array.isArray(parsed.players) ? parsed.players : [],
-          rounds: Array.isArray(parsed.rounds) ? parsed.rounds : [],
-          conflicts: parsed.conflicts || { teammates: 0, opponents: 0 }
-        };
-      } catch {
-        return defaultState();
-      }
-    }
-
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-      render();
-    }
-
-    function shuffle(arr) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function pairKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
-
-    function matchupKey(teamA, teamB) {
-      const sA = teamA.slice().sort((x, y) => x - y).join(",");
-      const sB = teamB.slice().sort((x, y) => x - y).join(",");
-      return sA < sB ? `${sA} vs ${sB}` : `${sB} vs ${sA}`;
-    }
-
-    function buildPlayers(count, existing = []) {
-      return Array.from({ length: count }, (_, i) => ({
-        id: i,
-        name: existing[i]?.name || `Joueur ${i + 1}`,
-        played: 0, wins: 0, ptsFor: 0, ptsAgainst: 0, byes: 0
-      }));
-    }
-
-    function pairThreesAgainstEachOther(sizes) {
-      const out = sizes.map(s => s.slice());
-      const threeMatchIndices = [];
-      for (let i = 0; i < out.length; i++) {
-        if (out[i][0] === 3 || out[i][1] === 3) {
-          threeMatchIndices.push(i);
-        }
-      }
-      for (let k = 0; k + 1 < threeMatchIndices.length; k += 2) {
-        const i = threeMatchIndices[k];
-        const j = threeMatchIndices[k + 1];
-        const total = out[i][0] + out[i][1] + out[j][0] + out[j][1];
-        if (total === 10) {
-          out[i] = [3, 3];
-          out[j] = [2, 2];
-        }
-      }
-      return out;
-    }
-
-    function buildMeleeSizes(n) {
-      if (n < 4) return { sizes: [], byeCount: n };
-      for (let byeCount = 0; byeCount <= 3; byeCount++) {
-        const active = n - byeCount;
-        if (active < 4) continue;
-        let best = null;
-        const maxFives = Math.floor(active / 5);
-        for (let fives = 0; fives <= maxFives; fives++) {
-          const rem = active - fives * 5;
-          if (rem % 4 === 0) {
-            const fours = rem / 4;
-            const pen = fives * 100 + byeCount * 10000;
-            if (!best || pen < best.penalty) best = { penalty: pen, fours, fives, byeCount };
-          }
-        }
-        if (best) {
-          const sizes = [];
-          for (let i = 0; i < best.fours; i++) sizes.push([2, 2]);
-          for (let i = 0; i < best.fives; i++) sizes.push([2, 3]);
-          return { sizes: pairThreesAgainstEachOther(shuffle(sizes)), byeCount: best.byeCount };
-        }
-      }
-      const fours = Math.floor(n / 4);
-      return { sizes: Array.from({ length: fours }, () => [2, 2]), byeCount: n - fours * 4 };
-    }
-
-    function build2v2Sizes(n) {
-      if (n < 4) return { sizes: [], byeCount: n };
-      const fours = Math.floor(n / 4);
-      return {
-        sizes: Array.from({ length: fours }, () => [2, 2]),
-        byeCount: n - fours * 4
-      };
-    }
-
-    function build3v3Sizes(n) {
-      if (n < 6) return { sizes: [], byeCount: n };
-      const sixes = Math.floor(n / 6);
-      return {
-        sizes: Array.from({ length: sixes }, () => [3, 3]),
-        byeCount: n - sixes * 6
-      };
-    }
-
-    function planRound(ids, mode, byeCounts) {
-      const n = ids.length;
-      if (mode === "1v1") {
-        const ord = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]);
-        const byes = n % 2 === 1 ? [ord[0]] : [];
-        const act = shuffle(n % 2 === 1 ? ord.slice(1) : ord);
-        const matches = [];
-        for (let i = 0; i + 1 < act.length; i += 2) matches.push({ teamA: [act[i]], teamB: [act[i + 1]] });
-        return { matches, byes };
-      }
-
-      let plan;
-      if (mode === "2v2") plan = build2v2Sizes(n);
-      else if (mode === "3v3") plan = build3v3Sizes(n);
-      else plan = buildMeleeSizes(n);
-
-      const { sizes, byeCount } = plan;
-      const byes = shuffle(ids).sort((a, b) => byeCounts[a] - byeCounts[b]).slice(0, byeCount);
-      const byeSet = new Set(byes);
-      const pool = shuffle(ids.filter(id => !byeSet.has(id)));
-      const matches = [];
-      let cur = 0;
-      for (const [sa, sb] of sizes) {
-        matches.push({ teamA: pool.slice(cur, cur + sa), teamB: pool.slice(cur + sa, cur + sa + sb) });
-        cur += sa + sb;
-      }
-      return { matches, byes };
-    }
-
-    function generateTournament(attempts = 600) {
-      const count = Math.max(2, Math.min(200, parseInt(document.getElementById("playerCount").value, 10) || 12));
-      state.playerCount = count;
-      state.players = buildPlayers(count, state.players);
-
-      let best = null;
-      for (let a = 0; a < attempts; a++) {
-        const mateHist = {}, oppHist = {}, matchupHist = {}, byeCounts = Array(count).fill(0);
-        let mateConflicts = 0, oppConflicts = 0, repeatMatchups = 0, penalty = 0;
-        const rounds = [];
-
-        for (let r = 0; r < state.roundsCount; r++) {
-          const ids = state.players.map(p => p.id);
-          const { matches: raw, byes } = planRound(ids, state.mode, byeCounts);
-          byes.forEach(id => { byeCounts[id] += 1; });
-
-          const matches = raw.map((rm, idx) => {
-            const { teamA, teamB } = rm;
-
-            for (let i = 0; i < teamA.length; i++) for (let j = i + 1; j < teamA.length; j++) {
-              const k = pairKey(teamA[i], teamA[j]);
-              const prev = mateHist[k] || 0;
-              if (prev > 0) {
-                mateConflicts += prev;
-                penalty += 100000 * prev * prev;
-              }
-              mateHist[k] = prev + 1;
-            }
-            for (let i = 0; i < teamB.length; i++) for (let j = i + 1; j < teamB.length; j++) {
-              const k = pairKey(teamB[i], teamB[j]);
-              const prev = mateHist[k] || 0;
-              if (prev > 0) {
-                mateConflicts += prev;
-                penalty += 100000 * prev * prev;
-              }
-              mateHist[k] = prev + 1;
-            }
-            for (const x of teamA) for (const y of teamB) {
-              const k = pairKey(x, y);
-              const prev = oppHist[k] || 0;
-              if (prev > 0) {
-                oppConflicts += prev;
-                penalty += 25000 * prev * prev;
-              }
-              oppHist[k] = prev + 1;
-            }
-
-            const mk = matchupKey(teamA, teamB);
-            const prevM = matchupHist[mk] || 0;
-            if (prevM > 0) {
-              repeatMatchups += prevM;
-              penalty += 500000 * prevM * prevM;
-            }
-            matchupHist[mk] = prevM + 1;
-
-            const terrain = 1 + idx * 2;
-            return { id: `r${r + 1}_m${idx + 1}`, terrain, teamA, teamB, scoreA: "", scoreB: "", recorded: false };
-          });
-          rounds.push({ number: r + 1, byes, matches });
-        }
-
-        const candidate = {
-          penalty,
-          mateConflicts,
-          oppConflicts,
-          repeatMatchups,
-          rounds,
-          byeCounts,
-          conflicts: { teammates: mateConflicts, opponents: oppConflicts }
-        };
-
-        if (
-          !best ||
-          candidate.mateConflicts < best.mateConflicts ||
-          (candidate.mateConflicts === best.mateConflicts && candidate.oppConflicts < best.oppConflicts) ||
-          (candidate.mateConflicts === best.mateConflicts && candidate.oppConflicts === best.oppConflicts && candidate.penalty < best.penalty)
-        ) {
-          best = candidate;
-          if (best.mateConflicts === 0 && best.oppConflicts === 0 && best.repeatMatchups === 0) break;
-        }
-      }
-
-      state.rounds = best.rounds;
-      state.conflicts = best.conflicts;
-      state.players.forEach((p, i) => { p.byes = best.byeCounts[i] || 0; });
-      recomputeStats();
-      saveState();
-    }
-
-    function recomputeStats() {
-      state.players.forEach(p => { p.played = 0; p.wins = 0; p.ptsFor = 0; p.ptsAgainst = 0; p.byes = 0; });
-      for (const r of state.rounds) {
-        for (const id of (r.byes || [])) {
-          const p = state.players[id];
-          if (p) {
-            p.byes++;
-            p.played++;
-            p.wins++;
-            p.ptsFor += 13;
-            p.ptsAgainst += 7;
-          }
-        }
-        for (const m of r.matches) {
-          if (!m.recorded) continue;
-          const sA = Number(m.scoreA), sB = Number(m.scoreB);
-          m.teamA.forEach(id => { const p = state.players[id]; if (p) { p.played++; p.ptsFor += sA; p.ptsAgainst += sB; if (sA > sB) p.wins++; } });
-          m.teamB.forEach(id => { const p = state.players[id]; if (p) { p.played++; p.ptsFor += sB; p.ptsAgainst += sA; if (sB > sA) p.wins++; } });
-        }
-      }
-    }
-
-    function validateMatch(rIdx, matchId) {
-      const m = state.rounds[rIdx]?.matches.find(x => x.id === matchId);
-      if (!m) return;
-      const sA = parseInt(document.getElementById(`sA_${matchId}`).value, 10);
-      const sB = parseInt(document.getElementById(`sB_${matchId}`).value, 10);
-      if (Number.isNaN(sA) || Number.isNaN(sB)) return;
-      m.scoreA = sA; m.scoreB = sB; m.recorded = true;
-      recomputeStats();
-      saveState();
-    }
-
-    function nameOf(id) { return state.players[id]?.name || `Joueur ${id + 1}`; }
-
-    function modeLabel(mode) {
-      if (mode === "1v1") return "1v1";
-      if (mode === "2v2") return "2v2";
-      if (mode === "3v3") return "3v3";
-      return "Mêlée";
-    }
-
-    function updateFormatHint() {
-      const selectedMode = document.getElementById("modeSelect").value;
-      const selectedRounds = document.getElementById("roundsSelect").value;
-      document.getElementById("selectedFormatHint").innerHTML =
-        `Format sélectionné dans le menu : <span class="badge active-mode">${modeLabel(selectedMode)}</span>` +
-        `<span class="badge">${selectedRounds} parties</span>`;
-    }
-
-    function render() {
-      document.getElementById("playerCount").value = state.playerCount;
-      document.getElementById("roundsSelect").value = String(state.roundsCount);
-      document.getElementById("modeSelect").value = state.mode;
-      updateFormatHint();
-      document.getElementById("summary").innerHTML =
-        `<span class="badge active-mode">Format : ${modeLabel(state.mode)}</span>` +
-        `<span class="badge">${state.roundsCount} parties</span>` +
-        `<span class="badge">Doublons coéquipiers : ${state.conflicts.teammates}</span>` +
-        `<span class="badge">Doublons adversaires : ${state.conflicts.opponents}</span>`;
-
-      const c = document.getElementById("roundsContainer");
-      c.innerHTML = state.rounds.length
-        ? state.rounds.map((r, rIdx) => `
-            <div style="margin-bottom:18px;">
-              <h3>Partie ${r.number} ${r.byes.length ? `<span class="muted">— Exempt(s) (13-7) : <span class="team-list" style="display:inline-flex;">${r.byes.map(playerChip).join(" ")}</span></span>` : ""}</h3>
-              ${r.matches.map(m => `
-                <div class="match">
-                  <div class="muted">Terrain ${m.terrain} (${m.teamA.length}v${m.teamB.length}) ${m.recorded ? "(validé)" : ""}</div>
-                  <div class="teams">
-                    <div class="team-list"><strong>Équipe A :</strong> ${m.teamA.map(playerChip).join(" ")}</div>
-                    <div class="score-box">
-                      <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
-                      <span>-</span>
-                      <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
-                      <button onclick="validateMatch(${rIdx},'${m.id}')">OK</button>
-                    </div>
-                    <div class="team-list"><strong>Équipe B :</strong> ${m.teamB.map(playerChip).join(" ")}</div>
-                  </div>
-                </div>
-              `).join("")}
-            </div>`).join("")
-        : "Aucun tirage généré.";
-
-      const ranked = state.players.slice().sort((a, b) =>
-        (b.wins - a.wins) || ((b.ptsFor - b.ptsAgainst) - (a.ptsFor - a.ptsAgainst)) || (b.ptsFor - a.ptsFor)
-      );
-      document.getElementById("rankingBody").innerHTML = ranked.map((p, i) => `
-        <tr><td>${i + 1}</td><td>${playerChip(p.id)}</td><td>${p.played}</td><td>${p.wins}</td><td>${p.ptsFor}</td><td>${p.ptsAgainst}</td><td>${p.ptsFor - p.ptsAgainst}</td><td>${p.byes}</td></tr>
-      `).join("");
-
-      document.getElementById("namesGrid").innerHTML = state.players.map(p =>
-        `<input class="name-input" style="${playerStyleVars(p.id)}" type="text" value="${escapeHtml(p.name)}" onchange="renamePlayer(${p.id},this.value)" />`
-      ).join("");
-    }
-
-    function renamePlayer(id, v) {
-      if (state.players[id]) { state.players[id].name = v.trim() || `Joueur ${id + 1}`; saveState(); }
-    }
-
-    document.querySelectorAll(".tab").forEach(btn => btn.onclick = () => {
-      document.querySelectorAll(".tab").forEach(b => { b.classList.remove("active"); b.classList.add("secondary"); });
-      btn.classList.add("active"); btn.classList.remove("secondary");
-      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-      document.getElementById(`panel-${btn.dataset.tab}`).classList.add("active");
-    });
-
-    document.getElementById("modeSelect").onchange = updateFormatHint;
-    document.getElementById("roundsSelect").onchange = updateFormatHint;
-    document.getElementById("generateBtn").onclick = () => generateTournament(600);
-    document.getElementById("optimizeBtn").onclick = () => generateTournament(2000);
-    document.getElementById("applyOptionsBtn").onclick = () => {
-      state.roundsCount = Number(document.getElementById("roundsSelect").value);
-      state.mode = document.getElementById("modeSelect").value;
-      generateTournament(900);
-    };
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("Réinitialiser le concours ?")) { state = defaultState(); saveState(); }
-    };
-
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => {
-        regs.forEach(r => r.unregister());
-      }).catch(() => {});
-    }
-
-    if (!state.players.length || !state.rounds.length) {
-      generateTournament(600);
-    } else {
-      recomputeStats();
-      render();
-    }
-  </script>
+  <script src="./app.js" defer></script>
 </body>
 </html>
