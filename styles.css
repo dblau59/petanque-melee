@@ -21,6 +21,10 @@ body {
   padding: 16px;
 }
 
+body.viewer-mode .admin-only {
+  display: none !important;
+}
+
 .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
 .brand-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -50,6 +54,12 @@ input, select, button, .button {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  padding: 0;
+  margin: 0 6px 0 0;
 }
 
 button, .button { background: var(--accent); color: var(--accent-ink); border: none; cursor: pointer; font-weight: 600; }
