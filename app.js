@@ -1,10 +1,12 @@
-const STORAGE_KEY = "melee_petanque_gh_v1";
-const BACKUPS_KEY = "melee_petanque_gh_backups_v1";
+const STORAGE_KEY = "melee_petanque_gh_v3";
+const BACKUPS_KEY = "melee_petanque_gh_backups_v3";
+const PUBLIC_DATA_URL = "./data/club-public.json";
 const LOCAL_ADMIN_CODE = "1234";
 const MAX_BACKUPS = 30;
 
 const defaultState = () => ({
-  activeTab: "joueurs",
+  activeTab: "challenge",
+  updatedAt: null,
   clubMembers: [
     { id: "m_1", name: "Jean" },
     { id: "m_2", name: "Marc" },
@@ -42,7 +44,8 @@ const defaultState = () => ({
 
 let state = loadLocalState();
 let draftTeamMemberIds = [];
-let unlockedAdmin = false;
+let isAdminUnlocked = false;
+let lastAutoBackupAt = 0;
 
 function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -75,6 +78,7 @@ function normalizeState(rawObj) {
   return {
     ...d,
     ...p,
+    updatedAt: p.updatedAt || null,
     clubMembers: Array.isArray(p.clubMembers) ? p.clubMembers : d.clubMembers,
     challengeAdjustments: p.challengeAdjustments && typeof p.challengeAdjustments === "object" ? p.challengeAdjustments : {},
     challengeEvents: Array.isArray(p.challengeEvents) ? p.challengeEvents : d.challengeEvents,
@@ -104,9 +108,12 @@ function loadBackups() {
 }
 
 function saveBackups(list) {
-  try {
-    localStorage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, MAX_BACKUPS)));
-  } catch {}
+  try { localStorage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, MAX_BACKUPS))); } catch {}
+}
+
+function setSyncStatus(text) {
+  const el = document.getElementById("syncStatus");
+  if (el) el.textContent = text;
 }
 
 function setBackupAuthMessage(text, status = "") {
@@ -116,24 +123,105 @@ function setBackupAuthMessage(text, status = "") {
   el.className = status ? `auth-status ${status}` : "muted";
 }
 
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
-  render();
+function applyViewerModeUI() {
+  document.body.classList.toggle("viewer-mode", !isAdminUnlocked);
+  const statusEl = document.getElementById("adminModeStatus");
+  const toggleBtn = document.getElementById("toggleViewModeBtn");
+  if (statusEl) {
+    statusEl.textContent = isAdminUnlocked ? "Mode organisateur (édition)" : "Lecture seule";
+    statusEl.className = `auth-status ${isAdminUnlocked ? "ok" : "err"}`;
+  }
+  if (toggleBtn) {
+    toggleBtn.textContent = isAdminUnlocked ? "Mode visiteur" : "Mode admin (code)";
+  }
+  if (!isAdminUnlocked) {
+    document.getElementById("backupDrawer").hidden = true;
+  }
+}
+
+function buildPublicJsonPayload() {
+  return JSON.stringify({
+    updatedAt: state.updatedAt || new Date().toISOString(),
+    state
+  }, null, 2);
+}
+
+function downloadPublicJson() {
+  const blob = new Blob([buildPublicJsonPayload()], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "club-public.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyPublicJsonToClipboard() {
+  const text = buildPublicJsonPayload();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function createBackup(type = "manual") {
   const backups = loadBackups();
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const entry = {
     id: uid("bk"),
     file: `backup_${stamp}_${type}.json`,
-    createdAt: new Date().toLocaleString("fr-FR"),
+    createdAt: now.toLocaleString("fr-FR"),
     type,
     state: JSON.parse(JSON.stringify(state))
   };
   backups.unshift(entry);
   saveBackups(backups);
   return entry;
+}
+
+function saveState(opts = {}) {
+  state.updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+
+  if (isAdminUnlocked && opts.autoBackup !== false) {
+    const now = Date.now();
+    if (now - lastAutoBackupAt > 15000) {
+      createBackup("auto");
+      lastAutoBackupAt = now;
+    }
+  }
+
+  render();
+  setSyncStatus(`Mode GitHub Pages : local à jour (${new Date(state.updatedAt).toLocaleTimeString("fr-FR")}) — pense à publier data/club-public.json`);
+}
+
+async function loadPublicJson(showMessage = false) {
+  try {
+    const res = await fetch(`${PUBLIC_DATA_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) {
+      setSyncStatus("Mode GitHub Pages : pas de data/club-public.json (cache local)");
+      return;
+    }
+    const raw = await res.json();
+    const docState = raw && typeof raw === "object" && raw.state ? raw.state : raw;
+    const keepTab = state.activeTab;
+    state = normalizeState(docState);
+    state.activeTab = keepTab;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    render();
+    const stamp = state.updatedAt ? ` (${new Date(state.updatedAt).toLocaleString("fr-FR")})` : "";
+    setSyncStatus(`Mode GitHub Pages : données publiées à jour${stamp}`);
+    if (showMessage) alert("Données publiques rechargées.");
+  } catch {
+    setSyncStatus("Mode GitHub Pages : stockage local (appareil)");
+    if (showMessage) alert("Impossible de charger ./data/club-public.json (normal en local sans serveur).");
+  }
 }
 
 function memberById(id) { return state.clubMembers.find(m => m.id === id); }
@@ -271,6 +359,7 @@ function getActiveChallenge() {
 }
 
 function generateChallengeTournament(attempts = 600) {
+  if (!isAdminUnlocked) return;
   const ev = getActiveChallenge();
   if (!ev) return;
   const ids = ev.participantIds.filter(id => Boolean(memberById(id)));
@@ -342,12 +431,15 @@ function getActiveChampionship() {
 function renderClubRoster() {
   const el = document.getElementById("clubRosterList");
   el.innerHTML = state.clubMembers.length
-    ? state.clubMembers.map(m => `
-        <div class="roster-card">
-          <input type="text" data-rename-member="${m.id}" value="${escapeHtml(m.name)}" />
-          <button type="button" class="danger small" data-delete-member="${m.id}">×</button>
-        </div>
-      `).join("")
+    ? state.clubMembers.map(m => isAdminUnlocked
+        ? `
+          <div class="roster-card">
+            <input type="text" data-rename-member="${m.id}" value="${escapeHtml(m.name)}" />
+            <button type="button" class="danger small" data-delete-member="${m.id}">×</button>
+          </div>
+        `
+        : `<div class="roster-card">${playerChip(m.id)}</div>`
+      ).join("")
     : `<p class="muted">Aucun joueur enregistré.</p>`;
 }
 
@@ -362,7 +454,7 @@ function renderChallenge() {
             <span class="badge ${ev.importedToFinal ? "imported" : ""}">${ev.importedToFinal ? "Importé au final" : "Non importé"}</span>
             <span class="muted">${ev.participantIds.length} j.</span>
           </div>
-          <button type="button" class="danger small" data-delete-challenge="${ev.id}">×</button>
+          <button type="button" class="danger small admin-only" data-delete-challenge="${ev.id}">×</button>
         </div>
       `).join("")
     : `<p class="muted">Aucune date de challenge.</p>`;
@@ -407,10 +499,15 @@ function renderChallenge() {
                 <div class="teams">
                   <div class="team-list"><strong>A :</strong> ${m.teamA.map(playerChip).join(" ")}</div>
                   <div class="score-box">
-                    <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
-                    <span>-</span>
-                    <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
-                    <button type="button" data-validate-round="${rIdx}" data-validate-match="${m.id}">OK</button>
+                    ${isAdminUnlocked
+                      ? `
+                        <input id="sA_${m.id}" type="number" min="0" max="13" value="${m.scoreA}" />
+                        <span>-</span>
+                        <input id="sB_${m.id}" type="number" min="0" max="13" value="${m.scoreB}" />
+                        <button type="button" data-validate-round="${rIdx}" data-validate-match="${m.id}">OK</button>
+                      `
+                      : `<strong>${m.recorded ? `${m.scoreA} - ${m.scoreB}` : "À jouer"}</strong>`
+                    }
                   </div>
                   <div class="team-list"><strong>B :</strong> ${m.teamB.map(playerChip).join(" ")}</div>
                 </div>
@@ -418,7 +515,7 @@ function renderChallenge() {
             `).join("")}
           </div>
         `).join("")
-      : "Sélectionne des joueurs puis clique sur « Tirer les parties ».";
+      : "Aucune partie tirée pour cette date.";
 
     const standings = computeChallengeStandings(ev);
     contestRankEl.innerHTML = standings.length
@@ -478,7 +575,7 @@ function renderChallenge() {
         <tr>
           <td>${i + 1}</td><td>${playerChip(r.memberId)}</td><td>${r.challengesCount}</td>
           <td>${r.contestPoints}</td>
-          <td><input class="adj-input" type="number" data-adj-member="${r.memberId}" value="${r.adj}" /></td>
+          <td class="admin-only"><input class="adj-input" type="number" data-adj-member="${r.memberId}" value="${r.adj}" /></td>
           <td><strong>${r.total}</strong></td>
         </tr>
       `).join("")
@@ -495,7 +592,7 @@ function renderChampionship() {
             <strong>${escapeHtml(cp.date)}</strong> — ${escapeHtml(cp.label)}<br />
             <span class="muted">${(cp.teams || []).length} équipe(s)</span>
           </div>
-          <button type="button" class="danger small" data-delete-championship="${cp.id}">×</button>
+          <button type="button" class="danger small admin-only" data-delete-championship="${cp.id}">×</button>
         </div>
       `).join("")
     : `<p class="muted">Aucune date de championnat.</p>`;
@@ -504,16 +601,19 @@ function renderChampionship() {
   const titleEl = document.getElementById("championshipActiveTitle");
   const pickerEl = document.getElementById("championshipPicker");
   const teamsEl = document.getElementById("championshipTeamsList");
+  const summaryEl = document.getElementById("championshipMembersSummary");
 
   if (!cp) {
     titleEl.textContent = "Sélectionne une journée";
-    pickerEl.innerHTML = ""; teamsEl.innerHTML = "";
+    pickerEl.innerHTML = ""; teamsEl.innerHTML = ""; summaryEl.innerHTML = "";
     return;
   }
   state.activeChampionshipId = cp.id;
   titleEl.textContent = `${cp.date} — ${cp.label}`;
 
-  const alreadyInTeam = new Set((cp.teams || []).flatMap(t => t.memberIds));
+  const teams = cp.teams || [];
+  const registeredIds = Array.from(new Set(teams.flatMap(t => t.memberIds || []).filter(id => Boolean(memberById(id)))));
+  const alreadyInTeam = new Set(registeredIds);
   const draftSet = new Set(draftTeamMemberIds);
 
   pickerEl.innerHTML = state.clubMembers.map(m => {
@@ -529,18 +629,22 @@ function renderChampionship() {
 
   document.getElementById("draftTeamCount").textContent = `${draftTeamMemberIds.length} / 3 joueur(s)`;
 
-  teamsEl.innerHTML = (cp.teams && cp.teams.length)
-    ? cp.teams.map((t, i) => `
+  teamsEl.innerHTML = teams.length
+    ? teams.map((t, i) => `
         <div class="team-card">
           <div class="team-list">
             <span class="badge">Équipe ${i + 1} (${t.memberIds.length}j)</span>
             <strong>${escapeHtml(t.name)}</strong>
             ${t.memberIds.map(playerChip).join(" ")}
           </div>
-          <button type="button" class="danger small" data-delete-team="${t.id}">Supprimer</button>
+          <button type="button" class="danger small admin-only" data-delete-team="${t.id}">Supprimer</button>
         </div>
       `).join("")
-    : `<p class="muted">Aucune équipe validée pour cette journée.</p>`;
+    : `<p class="muted">Aucune équipe inscrite pour cette journée.</p>`;
+
+  summaryEl.innerHTML = registeredIds.length
+    ? registeredIds.map(playerChip).join(" ")
+    : `<span class="muted">Aucun membre inscrit pour l'instant.</span>`;
 }
 
 function renderContests() {
@@ -550,11 +654,16 @@ function renderContests() {
     ? sorted.map(c => `
         <div class="contest-card">
           <div class="row">
-            <input type="date" data-contest-date="${c.id}" value="${escapeHtml(c.date)}" />
-            <input type="text" data-contest-title="${c.id}" value="${escapeHtml(c.title)}" />
+            ${isAdminUnlocked
+              ? `
+                <input type="date" data-contest-date="${c.id}" value="${escapeHtml(c.date)}" />
+                <input type="text" data-contest-title="${c.id}" value="${escapeHtml(c.title)}" />
+              `
+              : `<strong>${escapeHtml(c.date)}</strong> — <span>${escapeHtml(c.title)}</span>`
+            }
             <span class="badge">${formatLabel(c.format)}</span>
           </div>
-          <button type="button" class="danger small" data-delete-contest="${c.id}">Supprimer</button>
+          <button type="button" class="danger small admin-only" data-delete-contest="${c.id}">Supprimer</button>
         </div>
       `).join("")
     : `<p class="muted">Aucun concours ajouté.</p>`;
@@ -562,8 +671,8 @@ function renderContests() {
 
 function renderBackupsList() {
   const listEl = document.getElementById("backupsList");
-  if (!unlockedAdmin) {
-    listEl.innerHTML = `<p class="muted">Déverrouille avec le code pour voir et restaurer les sauvegardes.</p>`;
+  if (!isAdminUnlocked) {
+    listEl.innerHTML = "";
     return;
   }
   const backups = loadBackups();
@@ -585,6 +694,7 @@ function renderBackupsList() {
 }
 
 function render() {
+  applyViewerModeUI();
   renderClubRoster();
   renderChallenge();
   renderChampionship();
@@ -593,77 +703,104 @@ function render() {
   setActiveTab(state.activeTab);
 }
 
-/* ---------------- EXPORT / IMPORT JSON ---------------- */
-document.getElementById("exportJsonBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `club-petanque-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+/* ---------------- ADMIN / EXPORT / IMPORT ---------------- */
+document.getElementById("toggleViewModeBtn").onclick = () => {
+  const bar = document.getElementById("adminAuthBar");
+  if (isAdminUnlocked) {
+    isAdminUnlocked = false;
+    bar.hidden = true;
+    render();
+  } else {
+    bar.hidden = !bar.hidden;
+  }
+};
+
+document.getElementById("unlockAdminBtn").onclick = () => {
+  const code = document.getElementById("adminCodeInput").value.trim();
+  if (code === LOCAL_ADMIN_CODE) {
+    isAdminUnlocked = true;
+    document.getElementById("adminAuthBar").hidden = true;
+    setBackupAuthMessage("Mode organisateur actif", "ok");
+    render();
+  } else {
+    isAdminUnlocked = false;
+    setBackupAuthMessage("Code faux", "err");
+    render();
+    alert("Code administrateur incorrect.");
+  }
+};
+
+document.getElementById("lockAdminBtn").onclick = () => {
+  isAdminUnlocked = false;
+  document.getElementById("adminCodeInput").value = "";
+  document.getElementById("adminAuthBar").hidden = true;
+  render();
+};
+
+document.getElementById("reloadPublicJsonBtn").onclick = () => loadPublicJson(true);
+
+document.getElementById("exportJsonBtn").onclick = () => downloadPublicJson();
+
+document.getElementById("copyPublicJsonBtn").onclick = async () => {
+  if (!isAdminUnlocked) return;
+  const ok = await copyPublicJsonToClipboard();
+  if (ok) {
+    setBackupAuthMessage("JSON public copié — colle-le dans data/club-public.json", "ok");
+  } else {
+    downloadPublicJson();
+    setBackupAuthMessage("Presse-papiers indisponible : club-public.json téléchargé", "ok");
+  }
 };
 
 document.getElementById("importJsonInput").onchange = async (e) => {
+  if (!isAdminUnlocked) return;
   const file = e.target.files?.[0];
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    state = normalizeState(parsed);
+    const docState = parsed && typeof parsed === "object" && parsed.state ? parsed.state : parsed;
+    state = normalizeState(docState);
     draftTeamMemberIds = [];
-    saveState();
+    saveState({ autoBackup: true });
   } catch {
     alert("Fichier JSON invalide.");
   }
   e.target.value = "";
 };
 
-/* ---------------- SAUVEGARDES LOCALES (CODE) ---------------- */
 document.getElementById("toggleBackupDrawerBtn").onclick = () => {
+  if (!isAdminUnlocked) return;
   const drawer = document.getElementById("backupDrawer");
   drawer.hidden = !drawer.hidden;
   renderBackupsList();
 };
 
-function checkAdminCode() {
-  const code = document.getElementById("adminCodeInput").value.trim();
-  if (!code) {
-    unlockedAdmin = false;
-    setBackupAuthMessage("Code manquant", "err");
-    renderBackupsList();
-    return false;
-  }
-  if (code !== LOCAL_ADMIN_CODE) {
-    unlockedAdmin = false;
-    setBackupAuthMessage("Code faux", "err");
-    renderBackupsList();
-    return false;
-  }
-  unlockedAdmin = true;
-  setBackupAuthMessage("Code bon — accès autorisé", "ok");
-  return true;
-}
-
 document.getElementById("unlockBackupsBtn").onclick = () => {
-  if (checkAdminCode()) renderBackupsList();
+  if (!isAdminUnlocked) return;
+  setBackupAuthMessage("Accès autorisé", "ok");
+  renderBackupsList();
 };
 
-document.getElementById("createManualBackupBtn").onclick = () => {
-  if (!checkAdminCode()) return;
+document.getElementById("createManualBackupBtn").onclick = async () => {
+  if (!isAdminUnlocked) return;
+  state.updatedAt = new Date().toISOString();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
   const entry = createBackup("manual");
-  setBackupAuthMessage(`Code bon — sauvegarde créée (${entry.file})`, "ok");
-  renderBackupsList();
-};
-
-document.getElementById("lockBackupsBtn").onclick = () => {
-  unlockedAdmin = false;
-  document.getElementById("adminCodeInput").value = "";
-  setBackupAuthMessage("Verrouillé", "");
-  renderBackupsList();
+  lastAutoBackupAt = Date.now();
+  const copied = await copyPublicJsonToClipboard();
+  const autoDl = document.getElementById("autoDownloadOnSaveCheckbox")?.checked;
+  if (autoDl) downloadPublicJson();
+  setBackupAuthMessage(
+    copied
+      ? `Sauvegardé (${entry.file}) + JSON public copié`
+      : `Sauvegardé (${entry.file}) + club-public.json prêt`,
+    "ok"
+  );
+  render();
 };
 
 document.getElementById("backupsList").addEventListener("click", (e) => {
-  if (!unlockedAdmin) return;
+  if (!isAdminUnlocked) return;
   const restoreId = e.target.dataset.restoreBackup;
   if (restoreId) {
     const bk = loadBackups().find(x => x.id === restoreId);
@@ -671,14 +808,13 @@ document.getElementById("backupsList").addEventListener("click", (e) => {
     if (!confirm(`Restaurer ${bk.file} ?`)) return;
     state = normalizeState(bk.state);
     draftTeamMemberIds = [];
-    saveState();
+    saveState({ autoBackup: false });
     setBackupAuthMessage(`Sauvegarde restaurée (${bk.file})`, "ok");
     return;
   }
   const delId = e.target.dataset.deleteBackup;
   if (delId) {
-    const next = loadBackups().filter(x => x.id !== delId);
-    saveBackups(next);
+    saveBackups(loadBackups().filter(x => x.id !== delId));
     renderBackupsList();
   }
 });
@@ -688,6 +824,7 @@ document.querySelectorAll(".tab").forEach(btn => { btn.onclick = () => setActive
 
 document.getElementById("clubAddForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!isAdminUnlocked) return;
   const input = document.getElementById("clubNameInput");
   const name = input.value.trim();
   if (!name) return;
@@ -697,6 +834,7 @@ document.getElementById("clubAddForm").onsubmit = (e) => {
 };
 
 document.getElementById("clubRosterList").addEventListener("change", (e) => {
+  if (!isAdminUnlocked) return;
   const id = e.target.dataset.renameMember;
   if (!id) return;
   const m = memberById(id);
@@ -704,6 +842,7 @@ document.getElementById("clubRosterList").addEventListener("change", (e) => {
 });
 
 document.getElementById("clubRosterList").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const id = e.target.dataset.deleteMember;
   if (!id) return;
   state.clubMembers = state.clubMembers.filter(m => m.id !== id);
@@ -723,6 +862,7 @@ document.getElementById("clubRosterList").addEventListener("click", (e) => {
 
 document.getElementById("challengeAddForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!isAdminUnlocked) return;
   const date = document.getElementById("challengeDateInput").value;
   const title = document.getElementById("challengeTitleInput").value.trim();
   if (!date || !title) return;
@@ -740,6 +880,7 @@ document.getElementById("challengeAddForm").onsubmit = (e) => {
 document.getElementById("challengeDatesList").addEventListener("click", (e) => {
   const delId = e.target.dataset.deleteChallenge;
   if (delId) {
+    if (!isAdminUnlocked) return;
     state.challengeEvents = state.challengeEvents.filter(ev => ev.id !== delId);
     state.activeChallengeId = state.challengeEvents[0]?.id || null;
     saveState(); return;
@@ -748,10 +889,11 @@ document.getElementById("challengeDatesList").addEventListener("click", (e) => {
   if (card) { state.activeChallengeId = card.dataset.selectChallenge; saveState(); }
 });
 
-document.getElementById("challengeModeSelect").onchange = (e) => { const ev = getActiveChallenge(); if (ev) { ev.mode = e.target.value; saveState(); } };
-document.getElementById("challengeRoundsSelect").onchange = (e) => { const ev = getActiveChallenge(); if (ev) { ev.roundsCount = Number(e.target.value); saveState(); } };
+document.getElementById("challengeModeSelect").onchange = (e) => { if (!isAdminUnlocked) return; const ev = getActiveChallenge(); if (ev) { ev.mode = e.target.value; saveState(); } };
+document.getElementById("challengeRoundsSelect").onchange = (e) => { if (!isAdminUnlocked) return; const ev = getActiveChallenge(); if (ev) { ev.roundsCount = Number(e.target.value); saveState(); } };
 
 document.getElementById("challengePicker").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const memberId = e.target.dataset.toggleChallengeMember;
   const ev = getActiveChallenge();
   if (!memberId || !ev) return;
@@ -764,6 +906,7 @@ document.getElementById("challengeGenerateBtn").onclick = () => generateChalleng
 document.getElementById("challengeOptimizeBtn").onclick = () => generateChallengeTournament(2000);
 
 document.getElementById("challengeRoundsContainer").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const btn = e.target.closest("button[data-validate-match]");
   const ev = getActiveChallenge();
   if (!btn || !ev) return;
@@ -777,6 +920,7 @@ document.getElementById("challengeRoundsContainer").addEventListener("click", (e
 });
 
 document.getElementById("challengeImportBtn").onclick = () => {
+  if (!isAdminUnlocked) return;
   const ev = getActiveChallenge();
   if (!ev) return;
   const standings = computeChallengeStandings(ev);
@@ -787,6 +931,7 @@ document.getElementById("challengeImportBtn").onclick = () => {
 };
 
 document.getElementById("challengeUnimportBtn").onclick = () => {
+  if (!isAdminUnlocked) return;
   const ev = getActiveChallenge();
   if (!ev) return;
   ev.importedToFinal = false; ev.importedStandings = [];
@@ -794,6 +939,7 @@ document.getElementById("challengeUnimportBtn").onclick = () => {
 };
 
 document.getElementById("challengeImportedEditor").addEventListener("change", (e) => {
+  if (!isAdminUnlocked) return;
   const memberId = e.target.dataset.importedPts;
   const ev = getActiveChallenge();
   const row = ev?.importedStandings.find(r => r.memberId === memberId);
@@ -801,6 +947,7 @@ document.getElementById("challengeImportedEditor").addEventListener("change", (e
 });
 
 document.getElementById("challengeFinalBody").addEventListener("change", (e) => {
+  if (!isAdminUnlocked) return;
   const memberId = e.target.dataset.adjMember;
   if (!memberId) return;
   state.challengeAdjustments[memberId] = parseInt(e.target.value, 10) || 0;
@@ -809,6 +956,7 @@ document.getElementById("challengeFinalBody").addEventListener("change", (e) => 
 
 document.getElementById("championshipAddForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!isAdminUnlocked) return;
   const date = document.getElementById("championshipDateInput").value;
   const label = document.getElementById("championshipLabelInput").value.trim();
   if (!date || !label) return;
@@ -823,6 +971,7 @@ document.getElementById("championshipAddForm").onsubmit = (e) => {
 document.getElementById("championshipDatesList").addEventListener("click", (e) => {
   const delId = e.target.dataset.deleteChampionship;
   if (delId) {
+    if (!isAdminUnlocked) return;
     state.championshipDates = state.championshipDates.filter(cp => cp.id !== delId);
     state.activeChampionshipId = state.championshipDates[0]?.id || null;
     draftTeamMemberIds = [];
@@ -833,6 +982,7 @@ document.getElementById("championshipDatesList").addEventListener("click", (e) =
 });
 
 document.getElementById("championshipPicker").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const memberId = e.target.dataset.toggleDraftMember;
   if (!memberId) return;
   const idx = draftTeamMemberIds.indexOf(memberId);
@@ -842,12 +992,14 @@ document.getElementById("championshipPicker").addEventListener("click", (e) => {
 });
 
 document.getElementById("clearDraftTeamBtn").onclick = () => {
+  if (!isAdminUnlocked) return;
   draftTeamMemberIds = [];
   document.getElementById("teamNameInput").value = "";
   renderChampionship();
 };
 
 document.getElementById("validateTeamBtn").onclick = () => {
+  if (!isAdminUnlocked) return;
   const cp = getActiveChampionship();
   if (!cp || draftTeamMemberIds.length < 1 || draftTeamMemberIds.length > 3) return;
   const input = document.getElementById("teamNameInput");
@@ -860,6 +1012,7 @@ document.getElementById("validateTeamBtn").onclick = () => {
 };
 
 document.getElementById("championshipTeamsList").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const teamId = e.target.dataset.deleteTeam;
   const cp = getActiveChampionship();
   if (!teamId || !cp) return;
@@ -869,6 +1022,7 @@ document.getElementById("championshipTeamsList").addEventListener("click", (e) =
 
 document.getElementById("contestAddForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!isAdminUnlocked) return;
   const date = document.getElementById("contestDateInput").value;
   const title = document.getElementById("contestTitleInput").value.trim();
   const format = document.getElementById("contestFormatSelect").value;
@@ -879,6 +1033,7 @@ document.getElementById("contestAddForm").onsubmit = (e) => {
 };
 
 document.getElementById("contestsList").addEventListener("change", (e) => {
+  if (!isAdminUnlocked) return;
   const dateId = e.target.dataset.contestDate, titleId = e.target.dataset.contestTitle;
   const c = state.contests.find(x => x.id === (dateId || titleId));
   if (!c) return;
@@ -888,6 +1043,7 @@ document.getElementById("contestsList").addEventListener("change", (e) => {
 });
 
 document.getElementById("contestsList").addEventListener("click", (e) => {
+  if (!isAdminUnlocked) return;
   const id = e.target.dataset.deleteContest;
   if (!id) return;
   state.contests = state.contests.filter(x => x.id !== id);
@@ -898,15 +1054,5 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
 }
 
-// Sauvegarde automatique locale toutes les 30 min (dans le stockage du navigateur)
-setInterval(() => {
-  const backups = loadBackups();
-  const latest = backups[0];
-  const thirtyMin = 30 * 60 * 1000;
-  if (!latest || (Date.now() - Date.parse(latest.createdAt) > thirtyMin && !Number.isNaN(Date.parse(latest.createdAt)))) {
-    createBackup("auto");
-    if (unlockedAdmin) renderBackupsList();
-  }
-}, 30 * 60 * 1000);
-
 render();
+loadPublicJson(false);
