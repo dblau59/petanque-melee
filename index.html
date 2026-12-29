@@ -39,18 +39,22 @@
       </nav>
 
       <div class="sync-bar">
-        <span id="syncStatus" class="muted">Synchro : connexion...</span>
+        <span id="syncStatus" class="muted">Mode GitHub Pages : stockage local (appareil)</span>
         <div class="row">
           <button type="button" class="secondary small" id="toggleBackupDrawerBtn">Sauvegardes (code)</button>
         </div>
       </div>
 
       <div id="backupDrawer" class="sub-card section-gap" hidden>
-        <h3>Sauvegardes régulières (accès restreint)</h3>
-        <div class="row">
+        <div class="row space-between">
+          <h3 class="no-margin">Sauvegardes locales (accès par code)</h3>
+          <span id="backupAuthStatus" class="muted">Non vérifié</span>
+        </div>
+        <div class="row section-gap">
           <input id="adminCodeInput" type="password" placeholder="Code administrateur..." autocomplete="current-password" />
           <button type="button" class="small" id="unlockBackupsBtn">Déverrouiller / Actualiser</button>
           <button type="button" class="secondary small" id="createManualBackupBtn">Sauvegarder maintenant</button>
+          <button type="button" class="secondary small" id="lockBackupsBtn">Verrouiller</button>
         </div>
         <div id="backupsList" class="list-stack section-gap"></div>
       </div>
