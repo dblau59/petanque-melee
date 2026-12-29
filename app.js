@@ -5,8 +5,8 @@ const LOCAL_ADMIN_CODE = "1234";
 const MAX_BACKUPS = 30;
 
 // Stockage gratuit en ligne (sans repasser par GitHub à chaque score)
-const JSONBIN_BIN_ID = "TON_BIN_ID";
-const JSONBIN_MASTER_KEY = "TA_CLE_API";
+const JSONBIN_BIN_ID = "6b339f7d20bef432c74ba290";
+const JSONBIN_MASTER_KEY = "$2a$10$r3qc5VFCocsSCsNYYsk1d.qSp3p4/1LkyP4Nr.NcEH/ndUoibFkOa";
 const JSONBIN_URL = JSONBIN_BIN_ID !== "TON_BIN_ID"
   ? `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`
   : "";
